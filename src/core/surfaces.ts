@@ -51,7 +51,7 @@ export const recipes = {
   lawn: () => surface({
     size: 512, bump: 0.5,
     h: (u, v) => fbm(u, v, 24, 24, 4, 3),
-    c: (u, v, h) => mix(mix([0.13, 0.19, 0.07], [0.2, 0.26, 0.1], fbm(u, v, 5, 5, 4, 9)), [0.2, 0.16, 0.1], smooth(0.62, 0.8, h) * 0.6),
+    c: (u, v, h) => scale(mix([0.265, 0.375, 0.19], [0.32, 0.41, 0.215], fbm(u, v, 40, 40, 4, 9)), 0.75 + h * 0.4),
     r: () => 0.95,
   }),
   pavers: () => {
@@ -63,14 +63,14 @@ export const recipes = {
       return { id: hash2(cx, row, 7), e: Math.min(fx, 1 - fx, fy, 1 - fy) + wob };
     };
     return surface({
-      size: 1024, bump: 0.55,
-      h: (u, v) => { const c = cell(u, v); return smooth(0.008, 0.035, c.e) * (0.8 + c.id * 0.12) + fbm(u, v, 48, 48, 4, 2) * 0.12 + fbm(u, v, 9, 9, 3, 6) * 0.08; },
+      size: 1536, bump: 0.42,
+      h: (u, v) => { const c = cell(u, v), pit = fbm(u, v, 180, 180, 2, 12); return smooth(0.008, 0.03, c.e) * (0.78 + c.id * 0.14) + fbm(u, v, 90, 90, 3, 2) * 0.1 + fbm(u, v, 14, 14, 3, 6) * 0.06 - (pit > 0.72 ? 0.12 : 0); },
       c: (u, v) => {
-        const c = cell(u, v), g = fbm(u, v, 12, 12, 5, 4);
-        const stone = scale(mix([0.44, 0.41, 0.37], [0.36, 0.36, 0.37], c.id), 0.72 + g * 0.5);
-        return mix(mix([0.1, 0.11, 0.06], [0.16, 0.13, 0.1], g), stone, smooth(0.006, 0.03, c.e));
+        const c = cell(u, v), g = fbm(u, v, 26, 26, 5, 4), f = fbm(u, v, 220, 220, 2, 7), stain = smooth(0.55, 0.8, fbm(u, v, 5, 5, 4, 14));
+        const stone = scale(mix(mix([0.42, 0.39, 0.35], [0.33, 0.335, 0.35], c.id), [0.39, 0.34, 0.29], smooth(0.75, 0.95, hash2(Math.floor(c.id * 997), 3))), (0.8 + g * 0.22 + f * 0.2) * (1 - 0.22 * stain) * lerp(0.8, 1, smooth(0.02, 0.09, c.e)));
+        return mix(mix([0.055, 0.07, 0.03], [0.12, 0.1, 0.075], f), stone, smooth(0.006, 0.022, c.e));
       },
-      r: (u, v) => 0.72 + fbm(u, v, 20, 20, 3, 8) * 0.25,
+      r: (u, v) => { const c = cell(u, v); return lerp(0.98, 0.62 + fbm(u, v, 60, 60, 3, 8) * 0.3, smooth(0.006, 0.03, c.e)); },
     });
   },
   /** Planks run along v; `n` of them across the tile. */
@@ -88,9 +88,9 @@ export const recipes = {
     });
   },
   siding: () => surface({
-    size: 512, bump: 0.7,
-    h: (u, v) => { const f = v * 6 - Math.floor(v * 6); return (1 - f) * 0.5 + fbm(u, v, 6, 60, 3, 2) * 0.05 - (f > 0.96 ? 0.25 : 0); },
-    c: (u, v) => { const f = v * 6 - Math.floor(v * 6), g = fbm(u, v, 4, 40, 4, 5); return scale([0.5, 0.55, 0.58], (0.82 + g * 0.28) * lerp(1, 0.45, smooth(0.9, 0.98, f))); },
+    size: 1024, bump: 0.45,
+    h: (u, v) => { const f = v * 6 - Math.floor(v * 6); return (1 - f) * 0.5 + fbm(u, v, 10, 220, 3, 2) * 0.05 - (f > 0.96 ? 0.25 : 0); },
+    c: (u, v) => { const f = v * 6 - Math.floor(v * 6), g = fbm(u, v, 9, 200, 4, 5), d = fbm(u, v, 5, 3, 4, 8); return scale([0.44, 0.5, 0.53], (0.8 + g * 0.16 + d * 0.2) * lerp(1, 0.45, smooth(0.9, 0.98, f))); },
     r: () => 0.7,
   }),
   shingles: () => {

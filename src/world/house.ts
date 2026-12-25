@@ -13,7 +13,7 @@ export const LIGHTS: Record<LightId, { name: string; stray: number }> = {
 export interface Switch { light: LightId; pos: THREE.Vector3; normal: THREE.Vector3; group: THREE.Group; rocker: THREE.Object3D }
 
 /** Outside faces and floor of the house. The front wall is the one with the deck. */
-export const HOUSE = { x0: -8, x1: 6.4, z0: -18, z1: -10, floor: 0.36, ceil: 2.96 };
+export const HOUSE = { x0: -8, x1: 6.4, z0: -18, z1: -10, floor: 0.36, ceil: 3.08 };
 const F = HOUSE.floor, C = HOUSE.ceil, T = 0.16, IX0 = HOUSE.x0 + T, IX1 = HOUSE.x1 - T, IZ0 = HOUSE.z0 + T, IZ1 = HOUSE.z1 - T, P0 = -14.06, P1 = -13.94, HEAD = 2.42;
 const DOOR = { x0: -1.85, x1: -0.15, y1: 2.5 };
 type Hole = [number, number, number, number];
@@ -21,25 +21,29 @@ const SOUTH: Hole[] = [[-6.25, -4.35, 1.125, 2.375], [DOOR.x0, DOOR.x1, F, DOOR.
 const NORTH: Hole[] = [[-5.2, -3.4, 1.2, 2.4], [-1.2, -0.2, 1.8, 2.4], [2.6, 4.4, 1.3, 2.4]];
 const INNER: Hole[] = [[-3.65, -2.75, F, HEAD], [-1.15, -0.25, F, HEAD], [1.55, 2.45, F, HEAD]];
 
-interface Room { lamps: [number, number, number][]; color: [number, number, number]; power: number; near: RoomId[]; boxes: number[][] }
+interface Room { lamps: [number, number, number][]; color: [number, number, number]; power: number; kind: number[]; near: RoomId[]; boxes: number[][] }
 // Partitions double as shadow casters, so lamplight only reaches the next room through its doorway.
 const PART = [[-8, F, P0, -3.65, C, P1], [-2.75, F, P0, -1.15, C, P1], [-0.25, F, P0, 1.55, C, P1], [2.45, F, P0, 6.4, C, P1], [-8, HEAD, P0, 6.4, C, P1]];
 const ROOMS: Record<RoomId, Room> = {
-  living: { lamps: [[-7.25, 1.98, -13.35], [0.15, 1.5, -13.66]], color: [1, 0.66, 0.36], power: 4.6, near: ['kitchen'], boxes: [[1.14, F, P1, 1.26, C, -12.7], [-6.65, F, -13.9, -4.55, 0.78, -13.0], [-6.65, 0.7, -13.92, -4.55, 1.16, -13.7], [-6.2, 0.62, -12.5, -5.0, 0.76, -11.9], [-0.05, 1.0, -13.9, 0.95, 1.16, -13.5]] },
-  kitchen: { lamps: [[3.25, 2.1, -12.5], [4.15, 2.1, -12.5]], color: [1, 0.8, 0.58], power: 4.4, near: ['living'], boxes: [[1.14, F, P1, 1.26, C, -12.7], [3.0, F, -12.84, 4.4, 1.25, -12.16], [1.78, F, -10.76, 6.2, 1.25, -10.16], [5.64, F, -12.9, 6.2, 1.25, -10.8], [5.52, F, -13.9, 6.2, 2.1, -13.02]] },
-  bed: { lamps: [[-7.5, 1.4, -14.9], [-7.5, 1.4, -17.1]], color: [1, 0.6, 0.32], power: 3, near: ['living'], boxes: [...PART, [-7.7, F, -16.8, -5.66, 0.92, -15.2], [-2.75, F, -17.2, -2.3, 1.2, -15.8]] },
-  bath: { lamps: [[-1.95, 2.28, -15.85], [-1.95, 2.28, -15.35]], color: [1, 0.9, 0.78], power: 2.6, near: ['living'], boxes: [...PART, [-2.12, F, -16.1, -1.62, 1.15, -15.1], [-2.1, F, -17.8, 0.7, 0.9, -17.06], [0.15, F, -16.1, 0.7, 0.8, -15.7]] },
-  den: { lamps: [[3.4, 2.72, -15.9], [2.86, 1.5, -17.42]], color: [1, 0.74, 0.48], power: 3.6, near: ['kitchen'], boxes: [...PART, [2.7, 0.98, -17.8, 4.3, 1.1, -17.12], [5.0, F, -15.3, 5.8, 0.8, -14.5]] },
+  living: { lamps: [[-7.25, 1.98, -13.35], [0.15, 1.5, -13.66]], color: [1, 0.66, 0.36], power: 5.6, kind: [1, 1], near: ['kitchen'], boxes: [[1.14, F, P1, 1.26, C, -12.7], [-6.65, F, -13.9, -4.55, 0.78, -13.0], [-6.65, 0.7, -13.92, -4.55, 1.16, -13.7], [-6.2, 0.62, -12.5, -5.0, 0.76, -11.9], [-0.05, 1.0, -13.9, 0.95, 1.16, -13.5]] },
+  kitchen: { lamps: [[3.25, 2.24, -12.5], [4.15, 2.24, -12.5]], color: [1, 0.8, 0.58], power: 5.4, kind: [2, 2], near: ['living'], boxes: [[1.14, F, P1, 1.26, C, -12.7], [3.0, F, -12.84, 4.4, 1.25, -12.16], [1.78, F, -10.76, 6.2, 1.25, -10.16], [5.64, F, -12.9, 6.2, 1.25, -10.8], [5.52, F, -13.9, 6.2, 2.1, -13.02]] },
+  bed: { lamps: [[-7.5, 1.4, -14.9], [-7.5, 1.4, -17.1]], color: [1, 0.6, 0.32], power: 3.8, kind: [1, 1], near: ['living'], boxes: [...PART, [-7.7, F, -16.8, -5.66, 0.92, -15.2], [-2.75, F, -17.2, -2.3, 1.2, -15.8]] },
+  bath: { lamps: [[-1.95, 2.28, -15.85], [-1.95, 2.28, -15.35]], color: [1, 0.9, 0.78], power: 2.5, kind: [0, 0], near: ['living'], boxes: [...PART, [-2.12, F, -16.1, -1.62, 1.15, -15.1], [-2.1, F, -17.8, 0.7, 0.9, -17.06], [0.15, F, -16.1, 0.7, 0.8, -15.7]] },
+  den: { lamps: [[3.4, 2.84, -15.9], [2.86, 1.5, -17.42]], color: [1, 0.74, 0.48], power: 3.4, kind: [0, 2], near: ['kitchen'], boxes: [...PART, [2.7, 0.98, -17.8, 4.3, 1.1, -17.12], [5.0, F, -15.3, 5.8, 0.8, -14.5]] },
 };
 const NBOX = 9;
 
-const HEADER = `varying vec3 vRoomP; uniform vec3 uLP[4]; uniform vec3 uLC[4]; uniform vec3 uB0[${NBOX}]; uniform vec3 uB1[${NBOX}]; uniform vec3 uNight;
+const HEADER = `varying vec3 vRoomP; uniform vec3 uLP[4]; uniform vec3 uLC[4]; uniform float uLK[4]; uniform vec3 uB0[${NBOX}]; uniform vec3 uB1[${NBOX}]; uniform vec3 uNight;
 float lampVis(vec3 p, vec3 l){ vec3 d=l-p; float L=length(d), s=1.0; vec3 m=1.0/(d+vec3(1e-5)); for(int i=0;i<${NBOX};i++){ vec3 a=(uB0[i]-p)*m, b=(uB1[i]-p)*m, lo=min(a,b), hi=max(a,b); float n=max(max(lo.x,lo.y),max(lo.z,0.0)), f=min(min(hi.x,hi.y),min(hi.z,1.0)); s*=1.0-smoothstep(0.004,0.11,(f-n)*L); } return s; }
 `;
 const LAMPS = `{ vec3 wn=inverseTransformDirection(normal,viewMatrix), wv=normalize(cameraPosition-vRoomP), base=diffuseColor.rgb*(1.0-metalnessFactor), sc=mix(vec3(0.04),diffuseColor.rgb,metalnessFactor), lit=vec3(0.0), sp=vec3(0.0), bounce=uNight*(0.75+0.25*wn.y);
  float ra=max(roughnessFactor*roughnessFactor,0.02), r2=ra*ra;
- for(int i=0;i<4;i++){ if(uLC[i].r<0.002) continue; vec3 l=uLP[i]-vRoomP; float d2=dot(l,l); l/=sqrt(d2); float nl=dot(wn,l), vis=1.0; bounce+=uLC[i]*0.052*(i<2?1.0:0.3)*(0.85-0.25*wn.y);
-  if(nl>0.0){ vis=lampVis(vRoomP+wn*0.012,uLP[i]); vec3 e=uLC[i]*nl*vis/(0.7+d2); lit+=e; vec3 h=normalize(l+wv); float nh=max(dot(wn,h),0.0), q=nh*nh*(r2-1.0)+1.0, fr=pow(1.0-max(dot(h,wv),0.0),5.0); sp+=e*(sc+(1.0-sc)*fr)*min(r2/(q*q)*0.3,14.0); } }
+ for(int i=0;i<4;i++){ if(uLC[i].r<0.002) continue; vec3 l=uLP[i]-vRoomP; float d2=dot(l,l); l/=sqrt(d2); float nl=dot(wn,l), vis=1.0; float up=-l.y, K=uLK[i], thru=1.0;
+  // a shade glows softly through its sides and throws hard pools up and down; a pendant only throws light down
+  if(K>1.5) thru=mix(0.05,1.0,smoothstep(-0.02,0.10,l.y)); else if(K>0.5) thru=l.y>0.0?mix(0.30,1.15,smoothstep(0.44,0.60,l.y)):mix(0.30,1.5,smoothstep(0.62,0.76,up));
+  // light that has bounced around the room: strongest near the lamp, weaker in far corners
+  bounce+=uLC[i]*(i<2?1.0:0.25)*0.085*(0.22+1.0/(1.0+d2*0.16))*(0.85-0.25*wn.y);
+  if(nl>0.0){ vis=lampVis(vRoomP+wn*0.012,uLP[i]); vec3 e=uLC[i]*nl*vis*thru/(0.55+d2); lit+=e; vec3 h=normalize(l+wv); float nh=max(dot(wn,h),0.0), q=nh*nh*(r2-1.0)+1.0, fr=pow(1.0-max(dot(h,wv),0.0),5.0); sp+=e*(sc+(1.0-sc)*fr)*min(r2/(q*q)*0.3,14.0); } }
  reflectedLight.directDiffuse+=base*(lit+bounce); reflectedLight.directSpecular+=sp+bounce*sc*(1.2-ra); }`;
 
 export class House {
@@ -54,7 +58,7 @@ export class House {
   constructor() {
     for (const id of Object.keys(ROOMS) as RoomId[]) {
       const R = ROOMS[id], ps = [...R.lamps, ...R.near.flatMap((n) => ROOMS[n].lamps)].slice(0, 4), v = (n: number, f: (i: number) => number[]) => Array.from({ length: n }, (_, i) => new THREE.Vector3(...f(i)));
-      this.uni[id] = { uLP: { value: v(4, (i) => ps[i] ?? [0, 0, 0]) }, uLC: { value: v(4, () => [0, 0, 0]) }, uB0: { value: v(NBOX, (i) => R.boxes[i]?.slice(0, 3) ?? [0, -99, 0]) }, uB1: { value: v(NBOX, (i) => R.boxes[i]?.slice(3) ?? [0, -99, 0]) }, uNight: { value: new THREE.Color(0.016, 0.022, 0.036) } };
+      this.uni[id] = { uLP: { value: v(4, (i) => ps[i] ?? [0, 0, 0]) }, uLC: { value: v(4, () => [0, 0, 0]) }, uB0: { value: v(NBOX, (i) => R.boxes[i]?.slice(0, 3) ?? [0, -99, 0]) }, uB1: { value: v(NBOX, (i) => R.boxes[i]?.slice(3) ?? [0, -99, 0]) }, uLK: { value: [0, 1, 2, 3].map((i) => [...R.kind, ...R.near.flatMap((n) => ROOMS[n].kind)][i] ?? 0) }, uNight: { value: new THREE.Color(0.016, 0.022, 0.036) } };
       this.glow[id] = new THREE.MeshBasicMaterial();
     }
   }
@@ -70,10 +74,11 @@ export class House {
   }
   private m(room: RoomId, name: keyof typeof this.PAL) { const [s, color, roughness, metalness] = this.PAL[name]; return this.lit(room, name, { ...(s ? this.surf[s] : {}), color, roughness, metalness }); }
   private PAL = {
-    paint: ['powder', 0xd9d0c0, 0.9, 0], sage: ['powder', 0x98a48f, 0.9, 0], blue: ['powder', 0x6f8794, 0.9, 0], navy: ['powder', 0x3d4f63, 0.9, 0], white: [null, 0xe6e2d8, 0.45, 0], ceil: ['powder', 0xe4dfd4, 0.95, 0],
+    paint: ['powder', 0xc9bca6, 0.9, 0], sage: ['powder', 0x86937b, 0.9, 0], blue: ['powder', 0x6f8794, 0.9, 0], navy: ['powder', 0x3d4f63, 0.9, 0], white: [null, 0xe6e2d8, 0.45, 0], ceil: ['powder', 0xd6cfc0, 0.95, 0],
     floor: ['floor', 0xffffff, 0.8, 0], tile: ['tile', 0xffffff, 1, 0], check: ['check', 0xffffff, 1, 0], oak: ['oak', 0xffffff, 0.8, 0], walnut: ['oak', 0x8a6a52, 0.75, 0], counter: ['conc', 0xd8d4cc, 0.35, 0],
-    sofa: ['weave', 0x3f5a63, 1, 0], cushion: ['weave', 0xc9863c, 1, 0], linen: ['weave', 0xe9e2d3, 1, 0], quilt: ['weave', 0x47607e, 1, 0], curtain: ['weave', 0xb9a98c, 1, 0], armchair: ['weave', 0x8b4a34, 1, 0],
-    black: [null, 0x121316, 0.4, 0], steel: ['brushed', 0xb9bcc0, 0.35, 0.85], brass: [null, 0xb98d45, 0.3, 0.9], china: [null, 0xf0eee9, 0.12, 0], leaf: [null, 0x3f6a34, 0.6, 0], terra: ['conc', 0xb0623f, 0.9, 0], screen: [null, 0x07080a, 0.12, 0], mirror: [null, 0xaab4ba, 0.08, 0.6],
+    sofa: ['weave', 0x3f5a63, 1, 0], cushion: ['weave', 0xb0752f, 1, 0], linen: ['weave', 0xe9e2d3, 1, 0], quilt: ['weave', 0x47607e, 1, 0], curtain: ['weave', 0xb9a98c, 1, 0], armchair: ['weave', 0x8b4a34, 1, 0],
+    bkBlue: ['weave', 0x2b3f52, 0.85, 0], bkRust: ['weave', 0x6e2f21, 0.85, 0], bkOchre: ['weave', 0x8a6a35, 0.85, 0], bkGreen: ['weave', 0x34452f, 0.85, 0], bkPlum: ['weave', 0x43293a, 0.85, 0],
+    black: [null, 0x121316, 0.4, 0], steel: ['brushed', 0xb9bcc0, 0.35, 0.85], brass: [null, 0xb98d45, 0.3, 0.9], china: [null, 0xf0eee9, 0.12, 0], leaf: [null, 0x2f5129, 0.42, 0], terra: ['conc', 0xb0623f, 0.9, 0], screen: [null, 0x07080a, 0.12, 0], mirror: [null, 0xaab4ba, 0.08, 0.6],
   } as const satisfies Record<string, readonly [string | null, number, number, number]>;
 
   build(side: THREE.Material, trim: THREE.Material, base: string) {
@@ -134,7 +139,7 @@ export class House {
   }
   private shade(k: Kit, r: RoomId, x: number, y: number, z: number, r0 = 0.13, r1 = 0.19, h = 0.24) { k.add(this.glow[r], cyl(r0, r1, h, 40, true), x, y, z); k.add(this.glow[r], cyl(r0 - 0.004, r1 - 0.004, h, 40, true).scale(-1, 1, 1), x, y, z); }
   private tableLamp(k: Kit, r: RoomId, x: number, y: number, z: number, m: 'china' | 'brass' | 'terra' = 'china') { k.add(this.m(r, m), turned([[0, 0], [0.07, 0], [0.075, 0.015], [0.05, 0.03], [0.085, 0.12], [0.07, 0.2], [0.022, 0.25], [0.014, 0.29], [0, 0.29]], 32), x, y, z); k.add(this.m(r, 'brass'), cyl(0.006, 0.006, 0.16, 10), x, y + 0.34, z); this.shade(k, r, x, y + 0.42, z, 0.1, 0.16, 0.2); }
-  private books(k: Kit, r: RoomId, x0: number, x1: number, y: number, z: number, max: number, seed: number) { const q = rng(seed), cols = ['sofa', 'cushion', 'armchair', 'quilt', 'linen', 'leaf', 'black'] as const; for (let x = x0; x < x1 - 0.03;) { if (q() < 0.08) { x += 0.08 + q() * 0.1; continue; } const w = 0.018 + q() * 0.03, h = max * (0.68 + q() * 0.3), d = 0.15 + q() * 0.05; k.add(this.m(r, cols[Math.floor(q() * 7)]), rbox(w, h, d, 0.002, 1), x + w / 2, y + h / 2, z + 0.01, [0, 0, q() < 0.06 ? 0.12 : 0]); x += w + 0.0015; } }
+  private books(k: Kit, r: RoomId, x0: number, x1: number, y: number, z: number, max: number, seed: number) { const q = rng(seed), cols = ['bkBlue', 'bkRust', 'bkOchre', 'bkGreen', 'linen', 'bkPlum', 'black'] as const; for (let x = x0; x < x1 - 0.03;) { if (q() < 0.08) { x += 0.08 + q() * 0.1; continue; } const w = 0.018 + q() * 0.03, h = max * (0.68 + q() * 0.3), d = 0.15 + q() * 0.05; k.add(this.m(r, cols[Math.floor(q() * 7)]), rbox(w, h, d, 0.002, 1), x + w / 2, y + h / 2, z + 0.01, [0, 0, q() < 0.06 ? 0.12 : 0]); if (q() < 0.6) for (const t of q() < 0.5 ? [0.82, 0.78] : [0.7]) k.add(this.m(r, 'brass'), box(w * 0.8, 0.0025, 0.001), x + w / 2, y + h * t, z + 0.01 + d / 2 + 0.0006); x += w + 0.0015; } }
   private shelf(k: Kit, r: RoomId, x: number, z: number, ry: number, w: number, h: number, n: number, seed: number, mat: 'oak' | 'walnut' = 'oak') {
     const M = this.m(r, mat), d = 0.3; k.at(x, F, z, [0, ry, 0], () => { for (const s of [-1, 1]) k.add(M, box(0.028, h, d, 0.8), s * (w / 2 - 0.014), h / 2, 0); k.add(M, box(w, h, 0.012, 0.8), 0, h / 2, -d / 2 + 0.006); for (let i = 0; i <= n; i++) { const y = 0.05 + i * (h - 0.065) / n; k.add(M, box(w - 0.05, 0.026, d - 0.01, 0.8, true), 0, y, 0); if (i < n) this.books(k, r, -w / 2 + 0.05, w / 2 - 0.05, y + 0.014, 0.02, (h - 0.065) / n - 0.06, seed + i); } });
     const q = Math.abs(Math.sin(ry)) > 0.5; this.solid(x, z, q ? d : w, q ? w : d);
@@ -177,7 +182,7 @@ export class House {
     // island, stools, pendants
     k.add(M('oak'), metricUV(rbox(1.34, 0.84, 0.6, 0.006), 0.8), 3.7, F + 0.44, -12.46); k.add(M('counter'), metricUV(rbox(1.56, 0.045, 0.82, 0.008), 0.8), 3.7, F + 0.9, -12.52); this.solid(3.7, -12.5, 1.5, 0.76); k.add(M('oak'), turned([[0, 0], [0.09, 0], [0.17, 0.07], [0.16, 0.075], [0.08, 0.014], [0, 0.014]], 36), 3.95, F + 0.925, -12.5); for (const [a, b, c] of [[-0.05, 0, 0.055], [0.05, 0.03, 0.055], [0.0, -0.06, 0.055], [0.0, 0.01, 0.115]]) k.add(M('cushion'), new THREE.SphereGeometry(0.043, 18, 12), 3.95 + a, F + 0.925 + c, -12.5 + b);
     for (const x of [3.3, 4.1]) { k.add(M('walnut'), cyl(0.17, 0.165, 0.04, 32), x, F + 0.66, -13.12); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.785; k.add(M('black'), cyl(0.01, 0.01, 0.67, 10), x + Math.cos(a) * 0.15, F + 0.325, -13.12 + Math.sin(a) * 0.15, [Math.sin(a) * 0.09, 0, -Math.cos(a) * 0.09]); } k.add(M('black'), new THREE.TorusGeometry(0.155, 0.006, 6, 28).rotateX(Math.PI / 2), x, F + 0.22, -13.12); this.solid(x, -13.12, 0.3, 0.3); }
-    for (const x of [3.25, 4.15]) { k.add(M('black'), cyl(0.004, 0.004, 0.62, 6), x, 2.65, -12.5); k.add(M('brass'), turned([[0.135, 0], [0.12, 0.07], [0.05, 0.14], [0.02, 0.16], [0, 0.16]], 36), x, 2.2, -12.5); k.add(this.glow.kitchen, new THREE.SphereGeometry(0.062, 20, 14), x, 2.19, -12.5); }
+    for (const x of [3.25, 4.15]) { k.add(M('black'), cyl(0.004, 0.004, 0.6, 6), x, 2.78, -12.5); k.add(M('brass'), turned([[0.135, 0], [0.12, 0.07], [0.05, 0.14], [0.02, 0.16], [0, 0.16]], 36), x, 2.33, -12.5); k.add(this.glow.kitchen, new THREE.SphereGeometry(0.062, 20, 14), x, 2.32, -12.5); }
   }
   private bedroom(k: Kit) {
     const M = (n: Parameters<House['m']>[1]) => this.m('bed', n); this.rug(k, 'bed', -5.5, -16, 2.6, 2.6, '#c9bda6', '#7d8a86', '#a69a80');
@@ -213,6 +218,7 @@ export class House {
     for (const s of [-1, 1]) { const g = new THREE.Group(), k = new Kit(), q = -s; for (const [M, z] of [[wm, 0.0115], [this.m('living', 'white'), -0.0115]] as [THREE.Material, number][]) { for (const x of [0.05, w - 0.05]) k.add(M, rbox(0.1, h, 0.023, 0.003), q * x, h / 2, z); k.add(M, rbox(w, 0.22, 0.023, 0.003), q * w / 2, 0.11, z); k.add(M, rbox(w, 0.1, 0.023, 0.003), q * w / 2, h - 0.05, z); for (const y of [0.85, 1.48]) k.add(M, box(w - 0.18, 0.024, 0.016), q * w / 2, y, z * 0.7); k.add(M, box(0.024, h - 0.3, 0.016), q * w / 2, h / 2 + 0.05, z * 0.7); } k.add(glass, new THREE.PlaneGeometry(w - 0.18, h - 0.32), q * w / 2, h / 2 + 0.06, 0); for (const z of [-1, 1]) { k.add(dk, rbox(0.035, 0.2, 0.01), q * (w - 0.05), 1.0, z * 0.028); k.add(dk, rbox(0.12, 0.016, 0.016, 0.005), q * (w - 0.09), 1.03, z * 0.06); k.add(dk, cyl(0.008, 0.008, 0.04, 10), q * (w - 0.045), 1.03, z * 0.045, [Math.PI / 2, 0, 0]); }
       g.add(k.build()); g.position.set(s < 0 ? DOOR.x0 + 0.004 : DOOR.x1 - 0.004, F + 0.015, -10.09); this.group.add(g); this.leaves.push(g); this.doorObjs.push(g); }
   }
+  get doorMoving() { return Math.abs((this.doorOpen ? 1 : 0) - this.swing) > 0.01; }
   toggleDoor() { this.doorOpen = !this.doorOpen; if (this.doorOpen) this.doorBox.x0 = this.doorBox.x1 = 999; else { this.doorBox.x0 = DOOR.x0; this.doorBox.x1 = DOOR.x1; } }
   private plates() {
     const white = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.4 }), y = F + 1.12, add = (light: LightId, room: RoomId | null, x: number, z: number, nz: number) => {

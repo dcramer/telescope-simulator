@@ -7,7 +7,7 @@ import { House, HOUSE, LIGHTS, type LightId } from './house';
 
 export interface Box2 { x0: number; x1: number; z0: number; z1: number }
 export const PAD = 2.3; // half-width of the paved observing pad
-export const SHED = { x0: 6, x1: 11.2, z0: -3.2, z1: 1.8, h: 2.4, door: [-1.65, 0.25] as const, floor: 0.045 };
+export const SHED = { x0: 6, x1: 11.2, z0: -3.2, z1: 1.8, h: 2.7, door: [-1.65, 0.25] as const, floor: 0.045 };
 export const TABLE = { x: 10.6, z: -0.7, h: 0.78, w: 0.95, l: 3.6 };
 
 const std = (s: Surface | null, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ ...(s ?? {}), ...o });
@@ -76,9 +76,9 @@ export class Yard {
     const trees = new Trees(mBark);
     bark.map.repeat.set(1, 1);
     trees.leafy(-9.6, 8.6, 8.5, 21); trees.leafy(-15.5, -1, 9.5, 33); trees.leafy(15.5, 4, 8.5, 45); trees.leafy(5, 18.5, 6, 52, 0.9);
-    for (const [x, z, h, s] of [[10.6, 11.3, 7.5, 3], [16, 12.5, 9, 4], [15.8, -4, 11, 5], [-15.5, 13, 10, 6], [-4.5, 18.5, 6.5, 7], [-8, 21, 7.5, 8], [11.5, 20, 8, 9], [-14.5, -12, 12, 10], [16.5, -12, 11, 11]] as const) trees.conifer(x, z, h, s);
+    for (const [x, z, h, s] of [[14.4, 12.2, 7.5, 3], [16, 12.5, 9, 4], [15.8, -4, 11, 5], [-15.5, 13, 10, 6], [-4.5, 18.5, 6.5, 7], [-8, 21, 7.5, 8], [11.5, 20, 8, 9], [-15.6, -13, 12, 10], [16.5, -12, 11, 11]] as const) trees.conifer(x, z, h, s);
     trees.bush(-7.2, -9.3, 0.75, 1); trees.bush(-8.4, -9.4, 0.6, 2); trees.bush(5.4, -9.4, 0.7, 3); trees.bush(-11.6, 2, 0.7, 4); trees.bush(-11.7, 3.3, 0.55, 5);
-    this.group.add(trees.group);
+    this.group.add(trees.group); this.colliders.push({ x0: -9.85, x1: -9.35, z0: 8.35, z1: 8.85 }); // the one tree inside the fence
 
     this.grass = new Grass((x, z) => Math.abs(x) < 12.4 && z > -9.8 && z < 13.9 && !(Math.abs(x) < PAD + 0.02 && Math.abs(z) < PAD + 0.02) && !(z < -6.0 && x > -6.1 && x < 4.5) && !(x > 5.85 && x < 11.35 && z > -3.35 && z < 1.95) && !(x > 2 && x < 6 && Math.abs(z + 0.7) < 0.48 && ((x - 2.62) % 0.92 + 0.92) % 0.92 < 0.74) && Math.hypot(x + 6.2, z - 6.6) > 0.95 && !(x > -11.9 && x < -9.6 && z > -6.4 && z < -2.2)
       && !(Math.abs(x + 1) < 0.45 && z < -2.6 && z > -6 && Math.abs(((z + 2.95) / -0.55) % 1 - 0) < 0.45), -12.4, 12.4, -9.8, 13.9);
@@ -98,12 +98,12 @@ export class Yard {
     k.add(trim, cyl(0.04, 0.04, H, 10), X1 - 0.12, H / 2 + 0.3, Z + 0.07); for (const x of [X0, X1]) k.add(trim, box(0.12, H, 0.12), x, H / 2 + 0.3, Z);
     k.add(conc, metricUV(box(0.8, 2.6, 0.8), 1), 3.6, top + 1.7, Z - 5.6); k.add(dark, box(0.9, 0.08, 0.9), 3.6, top + 3.02, Z - 5.6);
 
-    for (const x of [-2.35, 0.3]) {
-      k.add(dark, rbox(0.1, 0.16, 0.03), x, 2.12, Z + 0.03); k.add(dark, tube([[x, 2.16, Z + 0.03], [x, 2.24, Z + 0.1], [x, 2.2, Z + 0.17]], 0.01), 0, 0, 0);
-      k.add(dark, turned([[0.02, 0.1], [0.085, 0.02], [0.085, 0.01], [0, 0.01]], 6), x, 2.1, Z + 0.17); k.add(dark, turned([[0, -0.01], [0.05, -0.01], [0.055, 0]], 6), x, 1.9, Z + 0.17);
-      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; k.add(dark, box(0.007, 0.21, 0.007), x + Math.sin(a) * 0.066, 2.0, Z + 0.17 + Math.cos(a) * 0.066); }
-      k.add(this.mSconce, cyl(0.026, 0.026, 0.12, 12), x, 1.98, Z + 0.17);
-      const l = new THREE.PointLight(0xffc68c, 0, 16, 1.7); l.position.set(x, 1.98, Z + 0.35); this.porch.push(l); this.group.add(l);
+    const SC = 2.28; for (const x of [-2.35, 0.3]) {
+      k.add(dark, rbox(0.1, 0.16, 0.03), x, SC + 0.14, Z + 0.03); k.add(dark, tube([[x, SC + 0.18, Z + 0.03], [x, SC + 0.26, Z + 0.1], [x, SC + 0.22, Z + 0.17]], 0.01), 0, 0, 0);
+      k.add(dark, turned([[0.02, 0.1], [0.085, 0.02], [0.085, 0.01], [0, 0.01]], 6), x, SC + 0.12, Z + 0.17); k.add(dark, turned([[0, -0.01], [0.05, -0.01], [0.055, 0]], 6), x, SC - 0.08, Z + 0.17);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; k.add(dark, box(0.007, 0.21, 0.007), x + Math.sin(a) * 0.066, SC + 0.02, Z + 0.17 + Math.cos(a) * 0.066); }
+      k.add(this.mSconce, cyl(0.026, 0.026, 0.12, 12), x, SC, Z + 0.17);
+      const l = new THREE.PointLight(0xffc68c, 0, 18, 1.8); l.position.set(x, SC, Z + 0.3); this.shadowed(l, 512); this.porch.push(l); this.group.add(l);
     }
   }
   private fence(k: Kit, m: THREE.Material) {
@@ -177,7 +177,7 @@ export class Yard {
       k.add(m.mDark, turned([[0, 0.62], [0.16, 0.65], [0.26, 0.76], [0.29, 0.88], [0.29, 0.9]], 36)); k.add(m.mDark, turned([[0.295, 0.9], [0.27, 1.02], [0.17, 1.12], [0.03, 1.16], [0, 1.16]], 36)); k.add(m.mDeck, rbox(0.14, 0.025, 0.03), 0, 1.2, 0);
       for (let i = 0; i < 3; i++) { const a = i * 2.094; k.add(m.mDark, cyl(0.012, 0.012, 0.72, 8), Math.cos(a) * 0.24, 0.33, Math.sin(a) * 0.24, [Math.sin(a) * 0.16, 0, -Math.cos(a) * 0.16]); } });
     // string-light posts
-    for (const [x, z] of [[-3.4, 3.4], [4.9, 3.6]]) { k.add(m.mDeck, metricUV(rbox(0.09, 2.9, 0.09, 0.008), 0.8), x, 1.45, z); this.colliders.push({ x0: x - 0.12, x1: x + 0.12, z0: z - 0.12, z1: z + 0.12 }); }
+    for (const [x, z] of [[-3.4, 3.4], [4.9, 3.6]]) { k.add(m.mDeck, metricUV(rbox(0.09, 3.5, 0.09, 0.008), 0.8), x, 1.75, z); this.colliders.push({ x0: x - 0.12, x1: x + 0.12, z0: z - 0.12, z1: z + 0.12 }); }
   }
   private potted(k: Kit, x: number, y: number, z: number, s: number, r: () => number) {
     const m = new THREE.MeshLambertMaterial({ color: 0x3f5f2c, side: THREE.DoubleSide });
@@ -205,20 +205,27 @@ export class Yard {
     const o = k.build(false); o.traverse((c) => { c.receiveShadow = false; }); this.group.add(o);
   }
   private lights(dark: THREE.Material) {
-    const s = (this.moon.shadow); s.mapSize.set(2048, 2048); s.camera.left = s.camera.bottom = -14; s.camera.right = s.camera.top = 14; s.camera.near = 1; s.camera.far = 80; s.bias = -0.0006; s.normalBias = 0.03; this.moon.castShadow = true;
+    const s = (this.moon.shadow); s.mapSize.set(4096, 4096); s.camera.left = s.camera.bottom = -23; s.camera.right = s.camera.top = 23; s.radius = 2.5; s.camera.near = 1; s.camera.far = 90; s.bias = -0.0004; s.normalBias = 0.03; this.moon.castShadow = true;
     this.group.add(this.hemi, this.moon, this.moon.target);
     this.room = new THREE.SpotLight(0xffc182, 0, 16, 0.85, 0.8, 1.2); this.room.position.set(-1, 2.2, -9.97); this.room.target.position.set(-1, 0, -4); this.group.add(this.room, this.room.target); this.spill = new THREE.SpotLight(0xffd2a0, 0, 12, 0.7, 0.8, 1.3); this.spill.position.set(2.9, 2.25, -9.97); this.spill.target.position.set(3.2, 0, -5); this.group.add(this.spill, this.spill.target);
     // festoon lights sagging from the eaves out to the posts
-    const A: [number, number, number][] = [[-5.6, 3.15, -9.5], [-3.4, 2.85, 3.4], [4.9, 2.85, 3.6], [4.9, 3.15, -9.5]], k = new Kit(), pts: THREE.Vector3[] = [];
+    const A: [number, number, number][] = [[-5.6, 3.15, -9.5], [-3.4, 3.44, 3.4], [4.9, 3.44, 3.6], [4.9, 3.15, -9.5]], k = new Kit(), pts: THREE.Vector3[] = [];
     for (let i = 0; i < 3; i++) { const a = new THREE.Vector3(...A[i]), b = new THREE.Vector3(...A[i + 1]), n = Math.round(a.distanceTo(b) / 0.75), c: [number, number, number][] = [];
-      for (let j = 0; j <= n * 2; j++) { const t = j / (n * 2), p = a.clone().lerp(b, t); p.y -= Math.sin(Math.PI * t) * 0.55; c.push([p.x, p.y, p.z]); if (j % 2) pts.push(p); } k.add(dark, tube(c, 0.005, n * 4, 5)); }
+      for (let j = 0; j <= n * 2; j++) { const t = j / (n * 2), p = a.clone().lerp(b, t); p.y -= Math.sin(Math.PI * t) * 0.34; c.push([p.x, p.y, p.z]); if (j % 2) pts.push(p); } k.add(dark, tube(c, 0.005, n * 4, 5)); }
     for (const p of pts) { k.add(dark, cyl(0.013, 0.016, 0.045, 10), p.x, p.y - 0.022, p.z); k.add(this.mBulb, turned([[0, -0.066], [0.018, -0.056], [0.024, -0.036], [0.012, 0]], 12), p.x, p.y - 0.043, p.z); }
     this.group.add(k.build(false));
-    for (const p of [[-4.4, 2.3, -3], [1, 2.3, 3.5], [5.6, 2.3, -3]]) { const l = new THREE.PointLight(0xffc084, 0, 14, 1.5); l.position.set(p[0], p[1], p[2]); this.strings.push(l); this.group.add(l); }
+    for (const p of [[-4.5, 2.95, -3], [1, 3.05, 3.5], [4.9, 2.95, -4.4]]) { const l = new THREE.PointLight(0xffc084, 0, 17, 1.6); this.shadowed(l, 512); l.position.set(p[0], p[1], p[2]); this.strings.push(l); this.group.add(l); }
     const mx = (SHED.x0 + SHED.x1) / 2, mz = (SHED.z0 + SHED.z1) / 2; this.lamp.position.set(mx, SHED.h - 0.1, mz); this.lamp.target.position.set(mx + 0.25, 0, mz); this.lamp.angle = 1.36; this.lamp.distance = 9; this.lamp.penumbra = 0.6; this.lamp.decay = 1.3; this.lamp.castShadow = true; this.lamp.shadow.mapSize.set(2048, 2048); this.lamp.shadow.bias = -0.0008; this.lamp.shadow.normalBias = 0.015; this.lamp.shadow.camera.near = 0.15;
     this.lampFill.position.set(mx + 0.4, 1.5, mz); this.lampFill.distance = 3.1; this.group.add(this.lamp, this.lamp.target, this.lampFill);
     this.flood.position.set(13.4, 4.35, -5.2); this.flood.target.position.set(0, 0, 1.5); this.group.add(this.flood, this.flood.target);
   }
+  /** Lamps that never move only need their shadows redrawn when something near them does. */
+  private still: THREE.PointLight[] = []; private nextLamp = 0;
+  private shadowed(l: THREE.PointLight, size: number) { l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.bias = -0.002; l.shadow.normalBias = 0.03; l.shadow.camera.near = 0.32; l.shadow.camera.far = 18; l.shadow.radius = 2; l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; this.still.push(l); }
+  /** Redraws one lamp's shadows. Call every few frames while things move, and once per lamp after they stop. */
+  touchShadows(all = false) { if (all) for (const l of this.still) l.shadow.needsUpdate = true; else this.still[this.nextLamp++ % this.still.length].shadow.needsUpdate = true; }
+  /** Where the air should glow, brightest first. */
+  glows(outside: boolean) { const L = this.now, o: { p: THREE.Vector3; c: THREE.Vector3 }[] = [], k = outside ? 0.22 : 0.04, add = (p: THREE.Vector3, r: number, g: number, b: number, s: number) => { if (s > 0.0002) o.push({ p, c: new THREE.Vector3(r, g, b).multiplyScalar(s * k) }); }; for (const l of this.porch) add(l.position, 1, 0.68, 0.38, 0.011 * L.porch); for (const l of this.strings) add(l.position, 1, 0.66, 0.34, 0.006 * L.strings); add(this.lamp.position, 1, L.red > L.lamp ? 0.04 : 0.84, L.red > L.lamp ? 0.01 : 0.66, 0.004 * Math.max(L.lamp, L.red)); add(this.flood.position, 0.9, 0.95, 1, 0.05 * L.flood); return o; }
   /** 0..1: how much stray light reaches the pad. */
   get stray() { let s = this.now.lamp * 0.2 + this.now.flood; for (const id of Object.keys(LIGHTS) as LightId[]) s += this.now[id] * LIGHTS[id].stray; return Math.min(1, s); }
   /** Everything still switched on that spoils the dark, by name. */
@@ -228,8 +235,8 @@ export class Yard {
   update(dt: number, time: number, moonDir: THREE.Vector3, moonlight: number) {
     wind.value = time;
     const L = this.now, e = 1 - Math.exp(-dt * 9); for (const id of Object.keys(LIGHTS) as LightId[]) L[id] += (this.on[id] - L[id]) * e; this.house.update(dt, L); L.lamp += ((this.shed === 2 ? 1 : 0) - L.lamp) * e; L.red += ((this.shed === 1 ? 1 : 0) - L.red) * e; L.flood += (this.on.flood - L.flood) * (1 - Math.exp(-dt * 25));
-    this.moon.position.copy(moonDir).multiplyScalar(40); this.moon.intensity = moonlight * 1.5; this.hemi.intensity = 0.42 + moonlight * 0.5;
-    for (const l of this.porch) l.intensity = 11 * L.porch; this.room.intensity = 20 * L.living; this.spill.intensity = 13 * L.kitchen; for (const l of this.strings) l.intensity = 9 * L.strings;
+    this.moon.position.copy(moonDir).multiplyScalar(40); this.moon.intensity = moonlight * 2.1; this.hemi.intensity = 0.13 + moonlight * 0.24;
+    for (const l of this.porch) l.intensity = 15 * L.porch; this.room.intensity = 20 * L.living; this.spill.intensity = 13 * L.kitchen; for (const l of this.strings) l.intensity = 13 * L.strings;
     this.lamp.color.setRGB(1, lerp(0.86, 0.045, L.red / (L.red + L.lamp + 1e-4)), lerp(0.7, 0.012, L.red / (L.red + L.lamp + 1e-4))); this.lampFill.color.copy(this.lamp.color); this.lamp.intensity = 15 * L.lamp + 13 * L.red; this.lampFill.intensity = 3 * L.lamp + 4.5 * L.red; this.flood.intensity = 260 * L.flood;
     this.mBulb.color.setRGB(9, 4.6, 1.7).multiplyScalar(0.003 + L.strings); this.mSconce.color.setRGB(10, 6, 2.6).multiplyScalar(0.003 + L.porch); this.mLamp.color.setRGB(9, 8, 6.4).multiplyScalar(0.004 + L.lamp); this.mStrip.color.setRGB(5.5, 0.16, 0.05).multiplyScalar(0.01 + L.red); this.mFlood.color.setRGB(30, 32, 36).multiplyScalar(0.001 + L.flood);
     const f = 0.75 + 0.25 * Math.sin(time * 2.1) * Math.sin(time * 1.3 + 1); this.mEmber.color.setRGB(1.6 * f, 0.32 * f, 0.05); this.mMast.color.setRGB(9, 0.8, 0.4); this.mNeighbour.color.setRGB(0.7, 0.42, 0.18);

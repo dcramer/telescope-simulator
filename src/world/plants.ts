@@ -15,22 +15,22 @@ export class Grass {
     for (let i = 0; i < SEG - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } idx.push(SEG * 2 - 2, SEG * 2 - 1, SEG * 2);
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, color: 0xffffff });
     mat.onBeforeCompile = (s) => {
-      s.uniforms.uTime = wind;
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aA; attribute vec4 aB; varying vec3 vG; ${WIND}`)
-        .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normalize(vec3(sin(aA.z)*0.35*position.x + 0.25*sin(aB.x*40.0), 1.0, cos(aA.z)*0.35*position.x));`)
-        .replace('#include <begin_vertex>', `float t = position.y; vec2 dir = vec2(cos(aA.z), sin(aA.z)); vec2 g = gust(aA.xy)*0.035*aA.w*12.0;
-          vec3 transformed = vec3(aA.x,0.0,aA.y) + vec3(dir.x,0.0,dir.y)*position.x*aB.y + vec3(0.0,t*aA.w,0.0);
+      s.uniforms.uTime = wind; s.uniforms.uEyeG = this.eye;
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aA; attribute vec4 aB; uniform vec3 uEyeG; varying vec3 vG; varying float vTip; ${WIND}`)
+        .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normalize(vec3(sin(aA.z)*0.2*position.x + 0.08*sin(aB.x*40.0), 1.0, cos(aA.z)*0.2*position.x));`)
+        .replace('#include <begin_vertex>', `float t = position.y, far = distance(aA.xy, uEyeG.xz), fat = 1.0+clamp((far-1.5)*0.32,0.0,3.4); vTip = t; vec2 dir = vec2(cos(aA.z), sin(aA.z)); vec2 g = gust(aA.xy)*0.035*aA.w*12.0;
+          vec3 transformed = vec3(aA.x,0.0,aA.y) + vec3(dir.x,0.0,dir.y)*position.x*aB.y*fat + vec3(0.0,t*aA.w,0.0);
           vec2 lean = vec2(-dir.y,dir.x)*aB.z*aA.w + g*0.3; transformed.xz += lean*t*t; transformed.y -= length(lean)*0.35*t*t;
-          vG = mix(vec3(0.075,0.1,0.035), mix(vec3(0.2,0.32,0.1),vec3(0.36,0.38,0.15),aB.x), t*0.9+0.1);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <color_fragment>', 'diffuseColor.rgb *= vG;');
+          vec3 tip = mix(vec3(0.115,0.205,0.052),vec3(0.19,0.24,0.08),aB.x); tip *= 0.85+0.3*fract(aB.y*91731.0); vG = mix(vec3(0.05,0.078,0.022), tip, smoothstep(0.0,0.7,t)); vG = mix(vG, vec3(0.082,0.142,0.038), smoothstep(3.0,14.0,far)*0.75);`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <color_fragment>', 'diffuseColor.rgb *= vG;').replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // blades light the same from both sides
     };
-    const r = rng(5), S = 3, per = 480;
+    const r = rng(5), S = 2, per = 1500;
     for (let cx = x0; cx < x1; cx += S) for (let cz = z0; cz < z1; cz += S) {
       const A: number[] = [], B: number[] = [];
       for (let i = 0; i < per * S * S; i++) {
         const x = cx + r() * S, z = cz + r() * S; if (!isLawn(x, z)) continue;
         const patch = fbm((x + 40) / 80, (z + 40) / 80, 24, 24, 3, 2);
-        A.push(x, z, r() * Math.PI * 2, (0.045 + 0.05 * r()) * (0.6 + patch * 0.9)); B.push(Math.min(1, Math.max(0, patch * 1.6 - 0.5 + (r() - 0.5) * 0.5)), 0.0026 + r() * 0.0022, 0.25 + r() * 0.8, 0);
+        A.push(x, z, r() * Math.PI * 2, (0.034 + 0.03 * r()) * (0.75 + patch * 0.6)); B.push(Math.min(1, Math.max(0, patch * 1.3 - 0.45 + (r() - 0.5) * 0.5)), 0.0017 + r() * 0.0013, 0.25 + r() * 0.8, 0);
       }
       if (!A.length) continue;
       const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0), 3)); g.setIndex(idx);
@@ -39,13 +39,16 @@ export class Grass {
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.group.add(m); this.chunks.push({ m, n: A.length / 4, c: new THREE.Vector2(cx + S / 2, cz + S / 2) });
     }
   }
+  private eye = { value: new THREE.Vector3() };
   update(p: THREE.Vector3, density: number) {
-    for (const { m, n, c } of this.chunks) { const d = Math.hypot(p.x - c.x, p.z - c.y); (m.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.floor(n * density * THREE.MathUtils.clamp(1.25 - d / 15, 0.16, 1)); }
+    this.eye.value.copy(p);
+    for (const { m, n, c } of this.chunks) { const d = Math.hypot(p.x - c.x, p.z - c.y); (m.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.floor(n * density * THREE.MathUtils.clamp(1 / (1 + Math.max(0, d - 1.8) * 0.42), 0.09, 1)); }
   }
 }
 
 function sway(mat: THREE.Material, amp: number) {
   mat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse += reflectedLight.indirectDiffuse*0.35;');
     s.uniforms.uTime = wind; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WIND}`)
       .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nmvPosition = instanceMatrix*mvPosition;\n#endif\nvec2 gg = gust(mvPosition.xz*0.6+mvPosition.y); mvPosition.xz += gg*${amp.toFixed(3)}*uv.y;\nmvPosition = modelViewMatrix*mvPosition; gl_Position = projectionMatrix*mvPosition;`);
   };

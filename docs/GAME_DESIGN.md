@@ -28,17 +28,25 @@ Gear is modelled on the telescopes people actually buy, under invented brand nam
 | Heron 150 | 150 mm f/5 Newtonians | 150 / 750 mm | Bright and wide, eyepiece on the side |
 | Burrow 127 | 127 mm Maksutovs | 127 / 1500 mm | Small tube, high power: Moon and planets |
 | Meridian 8 | 8" Schmidt-Cassegrains | 203 / 2032 mm | The all-rounder |
+| Meridian 14 | 14" Schmidt-Cassegrains | 356 / 3910 mm | Three times the light of the 8". Huge, heavy, narrow view |
 | Big Tub 8 | 8" Dobsonians | 203 / 1200 mm | Most light for the money, simplest to use |
 
 | Mount | Behaviour | Teaches |
 |---|---|---|
 | Alt-az head | Up, down, left, right. Nothing follows the sky | Pointing |
-| German equatorial | Counterweights, polar alignment, motor tracking, GoTo | How the sky turns |
+| German equatorial | Counterweights, polar alignment, motor tracking, GoTo. Carries up to 14 kg | How the sky turns |
+| Heavy equatorial | The same job at twice the size, with three big weights. The only mount that holds the Meridian 14 | Payload: why big tubes need big mounts |
 | Dobsonian base | Sits on the ground, pushed by hand. Only fits the Big Tub | Simplicity |
 
-**Eyepieces:** 32 mm Plössl (50°), 20 mm (68°), 13 mm (82°), 9 mm (60°), 6 mm (82°), and a 2x Barlow.
+**8" or 14"?** Same design, so the only thing that changes is size. The 14" shows stars about 1.2 magnitudes fainter,
+splits globular clusters to the core and shows finer detail on planets when the air is steady. In return it is heavy, needs the
+heavy mount, and sees a much smaller patch of sky, so aiming and polar alignment have to be better. The game lets you
+swap between them on the same target and compare.
+
+**Eyepieces:** 40 mm (68°), 32 mm Plössl (50°), 20 mm (68°), 13 mm (82°), 9 mm (60°), 6 mm (82°), and a 2x Barlow.
 **Finders:** red dot, bullseye (rings of 0.5°, 2° and 4°), and an 8x50 finder scope.
 **Filters:** Moon filter and nebula filter.
+**Focus aid:** a Bahtinov mask for every tube.
 
 Magnification, field of view and brightness all come from the real formulas, so swapping parts teaches optics by itself.
 
@@ -50,12 +58,33 @@ Magnification, field of view and brightness all come from the real formulas, so 
 | Level | Trim the legs until the bubble centres | Polar alignment is harder |
 | Head, bar, weights | Attach in order | Tube on first: it flops over |
 | Tube, finder, diagonal, eyepiece | Click into place | No view, or nothing to aim with |
-| Balance | Slide the weight until the arm rests level | Motor strains and tracks badly |
+| Balance | Both axes: weights for one, sliding the tube for the other | Motor strains and slips, and the scope swings when you let go |
 | Caps off | Remove the dust cap | A perfectly black view. Everyone does it once |
 | Polar align | Put Polaris on its mark in the polar scope | Targets drift |
 | Align finder | Match finder and eyepiece on one object | You aim well and see nothing |
 
 The alt-az skips the weights, balance and polar steps. The Dobsonian is a base, a tube, a finder and an eyepiece.
+
+### Focusing
+
+Every eyepiece focuses at a slightly different point, so each swap means refocusing. Far from focus, stars swell into rings;
+at focus they snap to points. A coarse knob gets you close and a fine knob finishes.
+
+**Bahtinov mask.** A slotted cap that clips over the front of the tube. Point at a bright star and it grows three spikes: two that
+make a fixed X, and one that slides across as you turn the knob. When the middle spike sits exactly in the centre of the X, you
+are in focus. Then take the mask off. Leave it on and everything is dim and spiky until you notice.
+
+### Weights and balance
+
+Every part has its real mass, and the mount swings under real torque. Nothing is balanced by magic.
+
+- **Right ascension (the arm):** choose how many weights to fit, then slide them along the bar. The 80 mm needs one small
+  weight near the top. The 8" needs two. The 14" needs all three big ones, well down the bar.
+- **Declination (the tube):** slide the tube forward or back in its clamp until it stays level by itself.
+- **Order matters:** weights before tube going up, tube before weights coming down. Get it wrong and the heavy side drops.
+- **Everything counts:** a bigger eyepiece, a Barlow or a finder scope moves the balance point, so check again after swaps.
+- **How you test it:** loosen the clutch and watch. It drifts towards the heavy side, faster the further out you are.
+- **What it affects:** a well-balanced mount tracks smoothly. A poor one tracks unevenly, and a bad one slips.
 
 ## Learning
 
@@ -67,9 +96,25 @@ The alt-az skips the weights, balance and polar steps. The Dobsonian is a base, 
 4. **Faint things.** Dark adaptation, aperture and filters. Lights out.
 5. **Free night.** Any gear, any date, no instructions.
 
-A coach card always shows one next action, plus one line on *why*. It never blocks you.
+The field notebook always shows one next action, plus one line on *why*. It never blocks you.
 
-**Help level:** *Guided* marks targets and part sockets. *Hobbyist* leaves only the checklist. *Purist* has no markers and no GoTo.
+## No HUD
+
+The screen shows the yard and nothing else, with two exceptions: a thin outline on whatever you can use, and one line saying
+**Press E to pick up the tripod**. Everything else is a real object:
+
+| You want to know | You look at |
+|---|---|
+| What to do next, what to look at, what you have seen | The field notebook, which you take out of your pocket |
+| Is it level? | The bubble on the tripod |
+| Is it balanced? | Which way the scope swings |
+| Is it polar aligned? | The etched reticle in the polar scope |
+| Is it in focus? | The view itself, or the Bahtinov mask |
+| Where is my target? | A green laser pointer that follows your notebook page |
+
+**Headlamp.** Off, red or white. Red lets you work without hurting your night vision. White lights the whole yard, but when it
+goes off your night vision is gone: the yard is darker, a faint afterimage hangs in the middle of your view and the dim stars and nebulae
+take about a minute to come back.
 
 ## Looking
 
@@ -77,11 +122,11 @@ A coach card always shows one next action, plus one line on *why*. It never bloc
 - Views are flipped the way each design flips them: mirrored through a diagonal, upside down in a Newtonian.
 - Focus makes rings out of stars. Air turbulence makes the planets shimmer.
 - Nebulae are grey smudges, as they are to the eye. Lean in to look harder.
-- Eyes adapt over about half a minute. Porch lights and white torches undo it; red light does not.
+- Eyes adapt over about half a minute. Porch lights and the white headlamp undo it; red light does not.
 
 ## Comedy, in small doses
 
-The flop, the dust cap, and a neighbour whose motion-sensor floodlight has terrible timing.
+The flop, the dust cap, carrying a 14" tube (you walk slower and grunt), and a neighbour whose motion-sensor floodlight has terrible timing.
 
 ## Look and sound
 

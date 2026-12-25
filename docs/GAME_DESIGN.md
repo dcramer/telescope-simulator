@@ -44,6 +44,7 @@ heavy mount, and sees a much smaller patch of sky, so aiming and polar alignment
 swap between them on the same target and compare.
 
 **Eyepieces:** 40 mm (68°), 32 mm Plössl (50°), 20 mm (68°), 13 mm (82°), 9 mm (60°), 6 mm (82°), and a 2x Barlow.
+The 40 mm has a 2-inch barrel, so it does not fit the Burrow 127 or the Barlow.
 **Finders:** red dot, bullseye (rings of 0.5°, 2° and 4°), and an 8x50 finder scope.
 **Filters:** Moon filter and nebula filter.
 **Focus aid:** a Bahtinov mask for every tube.
@@ -79,7 +80,7 @@ light has a real switch that you walk up to and press.
 
 - **It adds up.** Every light left on brightens the sky and stops your eyes adapting, so faint stars and nebulae disappear.
 - **Being in a lit room counts as white light.** Step from it into a dark yard and you need about a minute to see properly again.
-- **It is your job.** The field notebook has a "Turn out the lights" step that names whatever is still on and explains why it
+- **It is your job.** The field notebook has a "Turn off the lights" step that names whatever is still on and explains why it
   matters. Nothing stops you observing with the porch light on. You just see much less.
 
 ## Setting up
@@ -122,13 +123,21 @@ Every part has its real mass, and the mount swings under real torque. Nothing is
 
 **Lessons**, playable in order or not:
 
-1. **First light.** Dobsonian and the Moon. Point, focus, change power.
-2. **Tripod night.** Refractor on the alt-az. Assembly, diagonal, finder alignment, and why things drift.
-3. **Finding north.** Equatorial mount from bare tripod to Saturn sitting still.
-4. **Faint things.** Lights out first, then dark adaptation, aperture and filters.
-5. **Free night.** Any gear, any date, no instructions.
+1. **Your first night.** Dobsonian and the Moon. Point, focus, change power.
+2. **Small telescope on a tripod.** Refractor on the alt-az. Assembly, diagonal, finder alignment, and following Saturn by hand.
+3. **A mount that follows the stars.** Equatorial mount from bare tripod to Saturn staying in view.
+4. **Clusters and nebulae.** Lights off first, then dark adaptation and filters.
+5. **Free play.** Any gear, any date, no instructions.
 
 The field notebook always shows one next action, plus one line on *why*. It never blocks you.
+
+## Writing
+
+- Short sentences and everyday words. Explain a technical word the first time, or leave it out.
+- Say what to do, where the thing is, and one reason why. No jokes, metaphors or drama in instructions.
+- Every claim has to be true in real life. Where the game is faster than life, say so ("in real life it takes 20 to 30 minutes").
+- Directions such as "low in the south" are checked against the real sky for that night.
+- Safety is real too: never point a telescope at the Sun, and never use a laser near aircraft.
 
 ## No HUD
 
@@ -151,7 +160,7 @@ take about a minute to come back.
 ## Looking
 
 - The eyepiece view is a circle in the dark, sized to that eyepiece's real apparent field.
-- Views are flipped the way each design flips them: mirrored through a diagonal, upside down in a Newtonian.
+- Views are flipped the way each design flips them: mirrored through a diagonal, upside down in a Newtonian, the 8x50 finder and the polar scope.
 - Focus makes rings out of stars. Air turbulence makes the planets shimmer.
 - Nebulae are grey smudges, as they are to the eye. Lean in to look harder.
 - Eyes adapt over about half a minute. Porch lights and the white headlamp undo it; red light does not.

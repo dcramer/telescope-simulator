@@ -9,7 +9,7 @@ const title = $('title'), prompt = $('prompt'), root = document.documentElement;
 function fail(msg: string) { $('loadText').textContent = msg; $('loadBar').parentElement!.hidden = true; }
 
 async function boot() {
-  if (!document.createElement('canvas').getContext('webgl2')) return fail('This needs WebGL 2. Try a current version of Chrome, Edge, Firefox or Safari with graphics acceleration on.');
+  if (!document.createElement('canvas').getContext('webgl2')) return fail('Your browser cannot show this game. Update it, or turn on graphics acceleration in its settings.');
   // decals are painted with these fonts, so they have to be ready first
   await Promise.all(['700 40px "B612"', '400 40px "B612"', '700 40px "B612 Mono"', '400 40px "B612 Mono"', '400 40px "Patrick Hand"'].map((f) => document.fonts.load(f)));
   const g = new Game(); if (import.meta.env.DEV) (window as any).game = g;
@@ -24,4 +24,4 @@ async function boot() {
   const loop = (t: number) => { g.frame((t - t0) / 1000); t0 = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   if (import.meta.env.DEV) (window as any).ready = true;
 }
-boot().catch((e) => { console.error(e); fail('Something went wrong while setting up. Reload the page to try again.'); });
+boot().catch((e) => { console.error(e); fail('The game did not load. Reload the page to try again.'); });

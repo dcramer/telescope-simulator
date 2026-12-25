@@ -33,7 +33,7 @@ describe('mounts', () => {
   it('refuses parts in the wrong order, and says why', () => {
     const r = new Rig({}); expect(r.fit('sct8').ok).toBe(false); expect(r.fit('eq').why).toMatch(/tripod/);
     r.base = 'tripod'; r.head = 'eq'; expect(r.fit('sct14').why).toMatch(/heavy mount/); r.scope = 'sct8'; expect(r.fit('e32').why).toMatch(/diagonal/); r.diagonal = true; expect(r.fit('e32').ok).toBe(true);
-    r.scope = 'newtonian'; r.diagonal = false; expect(r.fit('diagonal').ok).toBe(false); expect(r.fit('e32').ok).toBe(true);
+    r.scope = 'mak'; expect(r.fit('e40').why).toMatch(/2-inch/); r.scope = 'newtonian'; r.diagonal = false; expect(r.fit('diagonal').ok).toBe(false); expect(r.fit('e32').ok).toBe(true);
   });
 });
 
@@ -42,7 +42,7 @@ describe('house lights', () => {
     const s = lightsStep(progress({ lit: ['porch lights', 'kitchen lights'] })); expect(s.done).toBe(false); expect(s.how).toContain('porch lights and kitchen lights');
     expect(lightsStep(progress({ lightsOut: true })).done).toBe(true);
   });
-  it('is part of every guided lesson', () => { for (const l of LESSONS.filter((x) => x.id !== 'free')) expect(l.steps(new Rig({}), progress()).some((s) => s.text === 'Turn out the lights'), l.id).toBe(true); });
+  it('is part of every guided lesson', () => { for (const l of LESSONS.filter((x) => x.id !== 'free')) expect(l.steps(new Rig({}), progress()).some((s) => s.text === 'Turn off the lights'), l.id).toBe(true); });
   it('washes the sky out completely with everything on', () => expect(Object.values(LIGHTS).reduce((a, l) => a + l.stray, 0)).toBeGreaterThan(0.9));
   it('knows which room you are standing in', () => {
     const h = new House(); expect(h.roomAt(-5, -12)).toBe('living'); expect(h.roomAt(4, -12)).toBe('kitchen'); expect(h.roomAt(-5, -16)).toBe('bed'); expect(h.roomAt(-1, -16)).toBe('bath'); expect(h.roomAt(3, -16)).toBe('den'); expect(h.roomAt(0, 0)).toBeNull(); expect(h.roomAt(-1, HOUSE.z1 + 1)).toBeNull();

@@ -13,12 +13,12 @@ export interface ScopeSpec {
   cg: number; diagonal: boolean; flip: 'mirror' | 'invert'; obstruction: number; spikes: boolean; note: string;
 }
 export const SCOPES: Record<ScopeId, ScopeSpec> = {
-  refractor: { id: 'refractor', name: 'Larkspur 80', type: '80 mm refractor', aperture: 80, focal: 600, mass: 3.2, r: 0.045, len: 0.5, cg: 0.09, diagonal: true, flip: 'mirror', obstruction: 0, spikes: false, note: 'Light and sharp, with wide views.' },
-  newtonian: { id: 'newtonian', name: 'Heron 150', type: '150 mm Newtonian', aperture: 150, focal: 750, mass: 5.2, r: 0.091, len: 0.69, cg: -0.02, diagonal: false, flip: 'invert', obstruction: 0.31, spikes: true, note: 'Bright and wide. You look in from the side.' },
-  mak: { id: 'mak', name: 'Burrow 127', type: '127 mm Maksutov', aperture: 127, focal: 1500, mass: 3.4, r: 0.072, len: 0.33, cg: 0.03, diagonal: true, flip: 'mirror', obstruction: 0.35, spikes: false, note: 'Short tube, high power. Made for the Moon and planets.' },
-  sct8: { id: 'sct8', name: 'Meridian 8', type: '8-inch Schmidt-Cassegrain', aperture: 203, focal: 2032, mass: 5.9, r: 0.115, len: 0.43, cg: 0.03, diagonal: true, flip: 'mirror', obstruction: 0.34, spikes: false, note: 'The all-rounder.' },
-  sct14: { id: 'sct14', name: 'Meridian 14', type: '14-inch Schmidt-Cassegrain', aperture: 356, focal: 3910, mass: 21, r: 0.197, len: 0.76, cg: 0.02, diagonal: true, flip: 'mirror', obstruction: 0.32, spikes: false, note: 'Three times the light of the 8-inch, and 21 kg.' },
-  dob: { id: 'dob', name: 'Big Tub 8', type: '8-inch Dobsonian', aperture: 203, focal: 1200, mass: 9.5, r: 0.118, len: 1.16, cg: 0, diagonal: false, flip: 'invert', obstruction: 0.25, spikes: true, note: 'Sits on the ground and moves by hand.' },
+  refractor: { id: 'refractor', name: 'Larkspur 80', type: '80 mm refractor', aperture: 80, focal: 600, mass: 3.2, r: 0.045, len: 0.5, cg: 0.09, diagonal: true, flip: 'mirror', obstruction: 0, spikes: false, note: 'Small, light and sharp. Shows a wide patch of sky.' },
+  newtonian: { id: 'newtonian', name: 'Heron 150', type: '150 mm Newtonian', aperture: 150, focal: 750, mass: 5.2, r: 0.091, len: 0.69, cg: -0.02, diagonal: false, flip: 'invert', obstruction: 0.31, spikes: true, note: 'Bright, wide views. The eyepiece is on the side of the tube.' },
+  mak: { id: 'mak', name: 'Burrow 127', type: '127 mm Maksutov', aperture: 127, focal: 1500, mass: 3.4, r: 0.072, len: 0.33, cg: 0.03, diagonal: true, flip: 'mirror', obstruction: 0.35, spikes: false, note: 'A short tube with high magnification. Good for the Moon and planets.' },
+  sct8: { id: 'sct8', name: 'Meridian 8', type: '8-inch Schmidt-Cassegrain', aperture: 203, focal: 2032, mass: 5.9, r: 0.115, len: 0.43, cg: 0.03, diagonal: true, flip: 'mirror', obstruction: 0.34, spikes: false, note: 'Good for almost everything: planets, clusters and nebulae.' },
+  sct14: { id: 'sct14', name: 'Meridian 14', type: '14-inch Schmidt-Cassegrain', aperture: 356, focal: 3910, mass: 21, r: 0.197, len: 0.76, cg: 0.02, diagonal: true, flip: 'mirror', obstruction: 0.32, spikes: false, note: 'Collects three times as much light as the 8-inch, but weighs 21 kg.' },
+  dob: { id: 'dob', name: 'Big Tub 8', type: '8-inch Dobsonian', aperture: 203, focal: 1200, mass: 9.5, r: 0.118, len: 1.16, cg: 0, diagonal: false, flip: 'invert', obstruction: 0.25, spikes: true, note: 'Sits on the ground. You push it by hand.' },
 };
 export interface HeadSpec { id: HeadId; name: string; payload: number; saddle: number; slip: number; weights: number; weightMass: number; weightStep: number; bar: [number, number] }
 export const HEADS: Record<HeadId, HeadSpec> = {
@@ -51,12 +51,12 @@ export const PARTS: PartSpec[] = [
   part('heavyEq', 'head', 'heavyEq', 'heavy equatorial mount', 24, 'The only mount here that can carry the 14-inch.'),
   part('w5a', 'weight', 'eq', '5 kg counterweight', 5, ''), part('w5b', 'weight', 'eq', '5 kg counterweight', 5, ''),
   part('w10a', 'weight', 'heavyEq', '10 kg counterweight', 10, ''), part('w10b', 'weight', 'heavyEq', '10 kg counterweight', 10, ''), part('w10c', 'weight', 'heavyEq', '10 kg counterweight', 10, ''),
-  ...Object.values(SCOPES).map((s) => part(s.id, 'scope', s.id, s.name, s.mass, `${s.type}. ${s.note}`)),
+  ...Object.values(SCOPES).map((s) => part(s.id, 'scope', s.id, `${s.name} telescope`, s.mass, `${s.type}. ${s.note}`)),
   ...Object.entries(FINDERS).map(([k, f]) => part(k, 'finder', k, f.name, f.mass, '')),
   part('diagonal', 'diagonal', 'diagonal', 'star diagonal', 0.35, 'Bends the light so you can look down into it.'),
   part('barlow', 'barlow', 'barlow', '2x Barlow', 0.2, 'Doubles any eyepiece.'),
   ...Object.entries(EYEPIECES).map(([k, e]) => part(k, 'eyepiece', k, `${e.name} eyepiece`, e.mass, '')),
-  part('moonFilter', 'filter', 'moonFilter', 'Moon filter', 0.02, 'Sunglasses for the Moon.'), part('uhcFilter', 'filter', 'uhcFilter', 'nebula filter', 0.02, 'Darkens the sky and leaves the nebula.'),
+  part('moonFilter', 'filter', 'moonFilter', 'Moon filter', 0.02, 'Dims the Moon, which can be too bright.'), part('uhcFilter', 'filter', 'uhcFilter', 'nebula filter', 0.02, 'Darkens the sky so nebulae stand out.'),
   part('mask', 'mask', 'mask', 'Bahtinov mask', 0.05, 'Clips over the front of the tube to help you focus.'),
 ];
 export const PART = Object.fromEntries(PARTS.map((p) => [p.id, p])) as Record<string, PartSpec>;

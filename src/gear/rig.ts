@@ -47,20 +47,20 @@ export class Rig {
   fit(id: string): Fit {
     const p = PART[id], s = this.spec;
     switch (p.kind) {
-      case 'base': return this.base ? no('Something is already standing there') : yes;
+      case 'base': return this.base ? no('There is already something on the pad') : yes;
       case 'head':
         if (!this.base) return no('This needs a tripod first'); if (this.head || this.base === 'dobBase') return no('There is already a mount on it');
-        if ((id === 'heavyEq') !== (this.base === 'heavyTripod')) return no(id === 'heavyEq' ? 'This needs the heavy tripod' : 'The heavy tripod takes the heavy equatorial mount'); return yes;
+        if ((id === 'heavyEq') !== (this.base === 'heavyTripod')) return no(id === 'heavyEq' ? 'This needs the heavy tripod' : 'The heavy tripod only fits the heavy equatorial mount'); return yes;
       case 'weight': if (this.head !== p.ref) return no(p.ref === 'eq' ? 'This fits the equatorial mount' : 'This fits the heavy equatorial mount'); return this.weights.length >= HEADS[p.ref as HeadId].weights ? no('The bar is full') : yes;
       case 'scope': {
         if (this.scope) return no('There is already a telescope on it'); if (id === 'dob') return this.base === 'dobBase' ? yes : no('The Big Tub 8 sits in the Dobsonian base'); if (this.base === 'dobBase') return no('The Dobsonian base only fits the Big Tub 8');
-        if (!this.head) return no('This needs a mount first'); const h = HEADS[this.head]; return p.mass > h.payload ? no(`That tube weighs ${p.mass} kg and this mount carries ${h.payload}. It needs the heavy mount`) : yes; }
+        if (!this.head) return no('This needs a mount first'); const h = HEADS[this.head]; return p.mass > h.payload ? no(`This telescope weighs ${p.mass} kg. This mount can only carry ${h.payload} kg. Use the heavy mount`) : yes; }
       case 'finder': return !s ? no('This needs a telescope first') : this.finder ? no('There is already a finder on it') : yes;
-      case 'diagonal': return !s ? no('This needs a telescope first') : !s.diagonal ? no('A Newtonian does not need one: you already look in from the side') : this.diagonal ? no('It already has one') : this.eyepiece || this.barlow ? no('Take the eyepiece out first') : yes;
-      case 'barlow': return !s ? no('This needs a telescope first') : s.diagonal && !this.diagonal ? no('Fit the star diagonal first') : this.eyepiece ? no('Take the eyepiece out first: the Barlow goes under it') : this.barlow ? no('It already has one') : yes;
-      case 'eyepiece': return !s ? no('This needs a telescope first') : s.diagonal && !this.diagonal ? no('Fit the star diagonal first') : this.eyepiece ? no('Take the other eyepiece out first') : yes;
-      case 'filter': return !this.eyepiece ? no('Filters screw into an eyepiece. Fit one first') : this.filter ? no('Unscrew the other filter first') : yes;
-      default: return !s ? no('This clips over the front of a telescope') : this.capOn ? no('Take the dust cap off first') : this.mask ? no('It is already on') : yes;
+      case 'diagonal': return !s ? no('This needs a telescope first') : !s.diagonal ? no('This telescope does not need one. Its eyepiece is already on the side') : this.diagonal ? no('It already has one') : this.eyepiece || this.barlow ? no('Take the eyepiece out first') : yes;
+      case 'barlow': return !s ? no('This needs a telescope first') : s.diagonal && !this.diagonal ? no('Fit the star diagonal first') : this.eyepiece ? no('Take the eyepiece out first. The Barlow goes in before it') : this.barlow ? no('It already has one') : yes;
+      case 'eyepiece': if (id === 'e40' && s && !this.eyepiece && (this.barlow || s.id === 'mak')) return no(`The 40 mm has a wide 2-inch barrel. ${this.barlow ? 'The Barlow' : 'This telescope'} only takes 1.25-inch eyepieces`); return !s ? no('This needs a telescope first') : s.diagonal && !this.diagonal ? no('Fit the star diagonal first') : this.eyepiece ? no('Take the other eyepiece out first') : yes;
+      case 'filter': return !this.eyepiece ? no('Filters screw into an eyepiece. Put an eyepiece in first') : this.filter ? no('Unscrew the other filter first') : yes;
+      default: return !s ? no('This goes on the front of a telescope') : this.capOn ? no('Take the dust cap off first') : this.mask ? no('It is already on') : yes;
     }
   }
   /** Where a part would sit, as an object to parent it to. */
@@ -87,7 +87,7 @@ export class Rig {
   /** Parts that must come off before this one can. */
   blocker(id: string): Fit {
     const k = PART[id].kind;
-    if (k === 'base' && (this.head || this.scope)) return no('Take the top off first'); if (k === 'head' && this.scope) return no('Take the telescope off first'); if (k === 'scope') { const on = this.eyepiece ? 'eyepiece' : this.barlow ? 'Barlow' : this.diagonal ? 'diagonal' : this.finder ? 'finder' : this.mask ? 'mask' : ''; if (on) return no(`Take the ${on} off first`); } if (k === 'eyepiece' && this.filter) return no('Unscrew the filter first'); if (k === 'head' && this.weights.length) return no('Take the counterweights off first');
+    if (k === 'base' && (this.head || this.scope)) return no('Take off what is on top of it first'); if (k === 'head' && this.scope) return no('Take the telescope off first'); if (k === 'scope') { const on = this.eyepiece ? 'eyepiece' : this.barlow ? 'Barlow' : this.diagonal ? 'diagonal' : this.finder ? 'finder' : this.mask ? 'mask' : ''; if (on) return no(`Take the ${on} off first`); } if (k === 'eyepiece' && this.filter) return no('Unscrew the filter first'); if (k === 'head' && this.weights.length) return no('Take the counterweights off first');
     if (k === 'diagonal' && (this.eyepiece || this.barlow)) return no('Take the eyepiece out first'); if (k === 'barlow' && this.eyepiece) return no('Take the eyepiece out first'); return yes;
   }
   /** Removes a part, and anything riding on it. Returns every id that came off. */

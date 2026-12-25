@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Ephemeris, POLE, SITE, vec } from '../src/sky/ephem';
-import { LESSONS, NIGHTS, lightsStep, type Progress } from '../src/game/lessons';
+import { LESSONS, MOONS, NIGHTS, SEASONS, lightsStep, realNight, type Progress } from '../src/game/lessons';
 import { Rig } from '../src/gear/rig';
 import { HEADS, SCOPES, twoHanded, type HeadId, type ScopeId } from '../src/gear/specs';
 import { House, HOUSE, LIGHTS } from '../src/world/house';
@@ -19,6 +19,13 @@ describe('sky', () => {
   });
   it('has every lesson target above the trees, in a dark sky', () => {
     for (const l of LESSONS) { const e = at(NIGHTS.find((n) => n.id === l.night)!.ms()); expect(e.sunAlt, l.id).toBeLessThan(-10); const b = e.bodies.get(l.target as never); if (b) expect(Math.asin(e.toWorld(b.dir).y) / DEG, l.id).toBeGreaterThan(15); }
+  });
+});
+
+describe('choosing a night', () => {
+  it('finds a real evening with the season and Moon you asked for', () => {
+    for (const [s] of SEASONS) for (const [m] of MOONS) { const ms = realNight(s, m), e = at(ms), month = new Date(ms).getUTCMonth(), lit = e.bodies.get('Moon')!.phase; const name = `${s} ${m} ${new Date(ms).toISOString()}`;
+      expect({ spring: [2, 3, 4], summer: [5, 6, 7], autumn: [8, 9, 10], winter: [11, 0, 1] }[s], name).toContain(month); if (m === 'none') expect(lit, name).toBeLessThan(0.04); if (m === 'half') { expect(lit, name).toBeGreaterThan(0.3); expect(lit, name).toBeLessThan(0.68); } if (m === 'full') expect(lit, name).toBeGreaterThan(0.86); }
   });
 });
 

@@ -1,12 +1,30 @@
 import type { Rig } from '../gear/rig';
 import { SCOPES, type HeadId, type ScopeId } from '../gear/specs';
 import { DEG } from '../core/noise';
+import { MakeTime, SearchMoonPhase } from 'astronomy-engine';
 
-export interface Progress { finderAligned: boolean; polarDone: boolean; logged: Set<string>; focused: boolean; lightsOut: boolean; lit: string[]; adapted: number; lookedAt: string; usedPowers: number; usedMask: boolean }
+export interface Progress { finderAligned: boolean; polarDone: boolean; logged: Set<string>; focused: boolean; lightsOut: boolean; lit: string[]; adapted: number; lookedAt: string; usedPowers: number; usedMask: boolean; /** what is worth looking at on the night you chose */ plan?: Goal[] }
+export interface Goal { id: string; name: string; where: string; why: string }
 export interface Step { text: string; how: string; why: string; done: boolean }
 export interface Lesson { id: string; title: string; blurb: string; night: string; target: string; steps: (r: Rig, p: Progress) => Step[] }
 
-export const NIGHTS: { id: string; name: string; note: string; ms: () => number; warm: boolean }[] = [
+export interface Night { id: string; name: string; note: string; ms: () => number; warm: boolean }
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter'; export type MoonChoice = 'none' | 'half' | 'full';
+export const SEASONS: [Season, string][] = [['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']];
+export const MOONS: [MoonChoice, string, string][] = [['none', 'No Moon', 'The darkest sky. Best for galaxies and nebulae.'], ['half', 'Half Moon', 'Good for craters and planets. Faint things are harder to see.'], ['full', 'Full Moon', 'Bright enough to see the yard. Only the Moon, planets and bright stars show well.']];
+const MIDDLE: Record<Season, number> = { spring: Date.UTC(2021, 3, 14, 3), summer: Date.UTC(2020, 6, 24, 3), autumn: Date.UTC(2020, 9, 22, 3), winter: Date.UTC(2024, 11, 14, 3) };
+/** The real night nearest the middle of the season with that Moon. The full Moon is taken two days early, so it is already up at dusk. */
+export function realNight(season: Season, moon: MoonChoice) {
+  const want = { none: 0, half: 88, full: 154 }[moon], mid = MIDDLE[season]; let best = 0; for (let d = -30; d <= 30; d += 15) { const t = SearchMoonPhase(want, MakeTime(new Date(mid + d * 864e5)), 30); if (t && Math.abs(t.date.getTime() - mid) < Math.abs(best - mid)) best = t.date.getTime(); }
+  const day = Math.floor((best - 12 * 36e5) / 864e5) * 864e5; return day + 26 * 36e5; // that evening in the yard
+}
+/** The night picked on the start screen. */
+export const CHOSEN: Night = { id: 'chosen', name: 'Your night', note: 'The night you picked when you started.', ms: () => realNight('autumn', 'half'), warm: true };
+const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+export const where = (az: number, alt: number) => alt > 72 ? 'almost straight up' : `${POINTS[Math.round(az / 45) % 8]}, ${alt < 15 ? 'low' : alt < 32 ? 'a third of the way up' : alt < 52 ? 'half way up' : 'high up'}`;
+
+export const NIGHTS: Night[] = [
+  CHOSEN,
   { id: 'autumn', name: 'Moon and planets', note: '22 October 2020. The Moon, Jupiter and Saturn are close together, low in the south. Mars is in the east.', ms: () => Date.UTC(2020, 9, 23, 1, 50), warm: true },
   { id: 'winter', name: 'Jupiter and Orion', note: '8 December 2024. Jupiter is high and at its brightest. Orion is up, and the Moon is half lit.', ms: () => Date.UTC(2024, 11, 9, 4, 30), warm: false },
   { id: 'spring', name: 'Galaxies', note: '10 April 2021. No Moon, so the sky is dark. The best galaxies are high up.', ms: () => Date.UTC(2021, 3, 11, 4, 30), warm: true },
@@ -47,10 +65,10 @@ export function setupSteps(r: Rig, p: Progress, scope: ScopeId, head: HeadId | '
 const seen = (p: Progress, id: string, text: string, how: string, why: string) => s(p.logged.has(id), text, how, why);
 
 export const LESSONS: Lesson[] = [
-  { id: 'first', title: 'Your first night', blurb: 'Set up a simple telescope and look at the Moon.', night: 'autumn', target: 'Moon', steps: (r, p) => [...setupSteps(r, p, 'dob', ''), lightsStep(p),
-    seen(p, 'Moon', 'Look at the Moon', 'Look at the telescope and press E to hold it. Look at the Moon and press E to let go. Centre it in the finder, then go to the eyepiece and scroll to focus.', 'Craters are easiest to see along the line between the light and dark sides, where the shadows are longest.'),
+  { id: 'first', title: 'Your first night', blurb: 'Set up a simple telescope and look at the Moon.', night: 'chosen', target: 'Moon', steps: (r, p) => [...setupSteps(r, p, 'dob', ''), lightsStep(p),
+    ...(p.plan ? p.plan.slice(0, 1).map((t) => seen(p, t.id, `Look at ${t.name}`, `${t.where} Look at the telescope and press E to hold it. Look at ${t.name} and press E to let go. Centre it in the finder, then go to the eyepiece and scroll to focus.`, t.why)) : [seen(p, 'Moon', 'Look at the Moon', 'Look at the telescope and press E to hold it. Look at the Moon and press E to let go. Centre it in the finder, then go to the eyepiece and scroll to focus.', 'Craters are easiest to see along the line between the light and dark sides, where the shadows are longest.')]),
     s(p.usedPowers > 1, 'Change to a stronger eyepiece', 'Take the eyepiece out and put it back in the case. Bring the 13 mm and put it in. Then focus again.', 'Magnification is the telescope’s focal length divided by the eyepiece’s. 1200 mm ÷ 13 mm is about 92x.'),
-    seen(p, 'Jupiter', 'Look at Jupiter', 'It is the brightest dot near the Moon, just to its right.', 'The small dots in a line beside it are its moons. Galileo first saw them in 1610.')] },
+    ...(p.plan ? p.plan.slice(1).map((t) => seen(p, t.id, `Look at ${t.name}`, t.where, t.why)) : [seen(p, 'Jupiter', 'Look at Jupiter', 'It is the brightest dot near the Moon, just to its right.', 'The small dots in a line beside it are its moons. Galileo first saw them in 1610.')])] },
   { id: 'tripod', title: 'Small telescope on a tripod', blurb: 'Put a refractor together, line up the finder and look at Saturn.', night: 'autumn', target: 'Saturn', steps: (r, p) => [...setupSteps(r, p, 'refractor', 'altaz'), lightsStep(p),
     seen(p, 'Saturn', 'Look at Saturn', 'It is the yellowish dot just above the Moon. Press T for a laser that points at it. Find it with the 32 mm, then change to the 9 mm to see the rings.', 'Saturn slowly moves out of view because the Earth is turning. Keep nudging the telescope to follow it.'),
     seen(p, 'Albireo', 'Look at Albireo', 'It is high in the south-west. Choose it in this guide, then press T for the laser.', 'It looks like one star, but a telescope shows two: one gold and one blue.')] },
@@ -61,5 +79,5 @@ export const LESSONS: Lesson[] = [
     s(p.lightsOut && p.adapted > 0.85, 'Wait for your eyes to adjust', 'Stay in the dark for about a minute. In real life it takes 20 to 30 minutes.', 'You will see more and more stars, and then the Milky Way.'), ...setupSteps(r, p, 'dob', ''),
     seen(p, 'M13', 'Look at M13', 'It is almost overhead. Choose it in this guide and press T for the laser. Use the 13 mm eyepiece.', 'It is a ball of several hundred thousand stars, about 22,000 light years away.'),
     seen(p, 'M27', 'Look at M27', 'It is high in the east. Look at it with and without the nebula filter, which screws into the eyepiece.', 'The filter does not make the nebula brighter. It makes the sky behind it darker.'), seen(p, 'M8', 'Look at M8', 'It is low in the south. Use your lowest power, because it is big.', 'It is a cloud of gas where new stars are forming.')] },
-  { id: 'free', title: 'Free play', blurb: 'Use any gear, on any night.', night: 'autumn', target: '', steps: (r, p) => (r.scope || r.head || r.base ? setupSteps(r, p, r.scope || (r.base === 'dobBase' ? 'dob' : r.head === 'heavyEq' || r.base === 'heavyTripod' ? 'sct14' : 'sct8'), r.base === 'dobBase' ? '' : r.head || (r.base === 'heavyTripod' ? 'heavyEq' : 'eq')).concat(lightsStep(p)) : []) },
+  { id: 'free', title: 'Free play', blurb: 'Use any gear, on any night.', night: 'chosen', target: '', steps: (r, p) => (r.scope || r.head || r.base ? setupSteps(r, p, r.scope || (r.base === 'dobBase' ? 'dob' : r.head === 'heavyEq' || r.base === 'heavyTripod' ? 'sct14' : 'sct8'), r.base === 'dobBase' ? '' : r.head || (r.base === 'heavyTripod' ? 'heavyEq' : 'eq')).concat(lightsStep(p)) : []) },
 ];

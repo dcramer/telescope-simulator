@@ -1,5 +1,5 @@
 import type { Game } from './game';
-import { LESSONS, NIGHTS } from './lessons';
+import { LESSONS, NIGHTS, where } from './lessons';
 import { KIND_LABEL, TARGETS, type Target } from '../sky/catalog';
 import { localDate, localTime, SITE } from '../sky/ephem';
 import { EYEPIECES, SCOPES, type EyepieceId, type ScopeId } from '../gear/specs';
@@ -7,8 +7,7 @@ import { limitMag } from '../core/optics';
 
 type Tab = 'sky' | 'gear' | 'nights' | 'keys';
 const TABS: [Tab, string][] = [['sky', 'What to look at'], ['gear', 'Gear'], ['nights', 'Nights'], ['keys', 'Keys and settings']];
-const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
-const where = (az: number, alt: number) => `${alt > 72 ? 'Almost straight up' : `${POINTS[Math.round(az / 45) % 8].replace(/^./, (c) => c.toUpperCase())}, ${alt < 15 ? 'low' : alt < 32 ? 'a third of the way up' : alt < 52 ? 'half way up' : 'high up'}`}`;
+const up1 = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
 const KEYS: [string, string][] = [['W A S D', 'walk, or move the view'], ['Shift', 'run, or move slowly while adjusting'], ['E', 'use the outlined thing, or step back'], ['X', 'take a part off'], ['Tab', 'open or close this guide'], ['Q', 'put down what you hold'], ['C', 'crouch or stand up'], ['V', 'look at your watch'], ['L', 'headlamp: red, white, off. Get it from the shed first'], ['F', 'flashlight on or off, while you hold it'], ['T', 'laser pointer on or off. It points at your target, or where you look if you have none. In real life, never point one near aircraft'], ['G', 'use the hand controller on an equatorial mount'], ['N', 'show or hide constellation lines'], ['Right mouse', 'zoom in, which makes small parts easier to pick']];
 const EYE_KEYS: [string, string][] = [['Scroll', 'focus. Hold Shift to focus slowly'], ['F', 'switch between finder and eyepiece'], ['R', 'hold it and press W A S D to line up the mirrors']];
 
@@ -37,7 +36,7 @@ export class Notebook {
   }
   private sky() {
     const g = this.g, all = TARGETS.map((t) => ({ t, ...g.altAz(t) })), up = all.filter((x) => x.alt > 8).sort((a, b) => a.t.kind === b.t.kind ? 0 : 0), down = all.filter((x) => x.alt <= 8), purist = g.settings.help === 'purist';
-    const row = ({ t, alt, az }: { t: Target; alt: number; az: number }) => { const sel = g.target?.id === t.id, seen = g.progress.logged.has(t.id); return `<button class="row ${seen ? 'seen' : ''} ${alt <= 8 ? 'down' : ''}" data-do="target" data-v="${t.id}" aria-pressed="${sel}"><b>${t.name}<i>${alt > 8 ? `${Math.round(alt)}° up` : 'not up'}</i></b><span>${KIND_LABEL[t.kind]}${t.sub !== t.name && !['Planet', 'Earth’s moon'].includes(t.sub) ? `, ${t.sub}` : ''}. ${alt > 8 ? where(az, alt) : 'Below the horizon or behind the trees'}</span></button>${sel ? `<div class="detail"><p>${t.see}</p><p class="soft">Best magnification: ${t.power}.${t.filter ? ` Try the ${t.filter === 'uhc' ? 'nebula' : 'Moon'} filter.` : ''}</p>${alt > 8 && !purist ? `<button class="act" data-do="laser">Point the laser at it</button>` : ''}</div>` : ''}`; };
+    const row = ({ t, alt, az }: { t: Target; alt: number; az: number }) => { const sel = g.target?.id === t.id, seen = g.progress.logged.has(t.id); return `<button class="row ${seen ? 'seen' : ''} ${alt <= 8 ? 'down' : ''}" data-do="target" data-v="${t.id}" aria-pressed="${sel}"><b>${t.name}<i>${alt > 8 ? `${Math.round(alt)}° up` : 'not up'}</i></b><span>${KIND_LABEL[t.kind]}${t.sub !== t.name && !['Planet', 'Earth’s moon'].includes(t.sub) ? `, ${t.sub}` : ''}. ${alt > 8 ? up1(where(az, alt)) : 'Below the horizon or behind the trees'}</span></button>${sel ? `<div class="detail"><p>${t.see}</p><p class="soft">Best magnification: ${t.power}.${t.filter ? ` Try the ${t.filter === 'uhc' ? 'nebula' : 'Moon'} filter.` : ''}</p>${alt > 8 && !purist ? `<button class="act" data-do="laser">Point the laser at it</button>` : ''}</div>` : ''}`; };
     return `<h2>What to look at</h2><p class="soft">${g.progress.logged.size} of ${TARGETS.length} seen so far. Choose one to make it your target.</p>${up.map(row).join('')}<h3>Not up tonight</h3>${down.map(row).join('')}`;
   }
   private gear() {

@@ -1,6 +1,6 @@
 """Makes the sky maps in public/data from public surveys. See CREDITS.md for where each comes from.
 
-Usage: python build-sky.py <part> <source folder> [old Moon folder]     part: milky | moon | planets | stars | deep
+Usage: python build-sky.py <part> <source folder> [old Moon folder]     part: milky | moon | planets | stars | deep | atlas
 Needs numpy, scipy, pillow, tifffile and imagecodecs, and ImageMagick to read the Milky Way.
 """
 import sys, os, json, csv, subprocess
@@ -35,7 +35,7 @@ elif part == 'planets':
     for n, size, q in (('jupiter', (3072, 1536), 88), ('mars', (2048, 1024), 88), ('saturn', (1024, 512), 88)):
         im = Image.open(f'{SRC}/planets/{n}.jpg').convert('RGB'); print(n, im.size); webp(np.asarray(im.resize(size, Image.LANCZOS)), f'{n}.webp', q)
     r = Image.open(f'{SRC}/planets/ring.png').convert('RGBA'); print('ring', r.size); a = np.asarray(r).astype(np.float32).mean(0, keepdims=True); a = np.asarray(Image.fromarray(np.round(a).astype(np.uint8), 'RGBA').resize((2048, 1), Image.LANCZOS)); Image.fromarray(np.repeat(a, 2, 0), 'RGBA').save(f'{OUT}/ring.webp', lossless=True); print('alpha profile', a[0, ::128, 3])
-elif part in ('stars', 'deep'):
+elif part in ('stars', 'deep', 'atlas'):
     G = f'{SRC}/gaia'; D = np.pi / 180
     FIELDS = dict(M45=(56.75, 24.117, 1.2, 14), NGC869=(35.15, 57.14, .8, 15), M44=(130.1, 19.67, 1, 14.5), M11=(282.77, -6.27, .35, 15.5), M35=(92.25, 24.33, .5, 15.3), M13=(250.4235, 36.4613, .3, 15.6), M22=(279.0997, -23.9047, .3, 15.6), M5=(229.6384, 2.081, .3, 15.6), M15=(322.493, 12.167, .25, 16), M42=(83.8186, -5.3897, .9, 15.3), M8=(270.95, -24.38, .8, 14.5), M17=(275.2, -16.17, .5, 15), M1=(83.633, 22.014, .3, 15.5), M57=(283.396, 33.029, .3, 15.5), M27=(299.9, 22.72, .3, 15.5), NGC7662=(351.475, 42.535, .3, 15.5), M31=(10.6847, 41.269, 1.7, 14.5), M33=(23.462, 30.66, .7, 15.3), M51=(202.47, 47.21, .3, 15.5), M81=(148.93, 69.4, .7, 15.5), M104=(190, -11.623, .3, 15.5), Polaris=(37.95, 89.264, .5, 15.3), Albireo=(292.68, 27.96, .4, 14.8), Mizar=(200.98, 54.925, .4, 15.3), Almach=(30.975, 42.33, .4, 15.3), DoubleDouble=(281.09, 39.64, .4, 15))
     def read(f):
@@ -64,12 +64,7 @@ if part == 'stars':
         nr = max(1, round(36 * np.cos((b * 10 - 85) * D))); w = 360 / nr; B = far[band == b]; col = np.clip((B[:, 0] // w).astype(int), 0, nr - 1)
         for c in range(nr):
             t = B[col == c]; t = t[np.argsort(t[:, 2], kind='stable')]; o = np.zeros(len(t), np.dtype([('x', '<u2'), ('y', '<u2'), ('m', 'u1'), ('c', 'u1')])); o['x'] = np.clip((t[:, 0] - c * w) / w * 65536, 0, 65535); o['y'] = np.clip((t[:, 1] + 90 - b * 10) / 10 * 65536, 0, 65535); o['m'] = np.round((t[:, 2] - SPLIT) * 60); o['c'] = np.clip((t[:, 3] + .5) * 85, 0, 255); o.tofile(f'{OUT}/sky/{b}-{c}.bin'); total += o.nbytes; files += 1
-    print('tiles', files, total // 1024, 'kB, stars', len(far)); idx, blob, at = [], [], 0
-    for name, (ra, de, r, lim) in FIELDS.items():
-        f = f'{G}/f-{name}.csv'
-        if not os.path.exists(f): print('missing', name); continue
-        a = read(f); k = (a[2] >= SPLIT) & (a[2] < lim); p = pack(*[x[k] for x in a[:4]])[:7500]; blob.append(p); idx.append([name, ra, de, r, at, len(p), round(float((p[-1, 0] & 1023) / 50 - 2), 2)]); at += len(p)
-    np.concatenate(blob).tofile(f'{OUT}/fields.bin'); json.dump({'split': SPLIT, 'fields': idx}, open(f'{OUT}/fields.json', 'w')); print('fields', at, [(x[0], x[5], x[6]) for x in idx])
+    print('tiles', files, total // 1024, 'kB, stars', len(far))
 elif part == 'deep':
     os.makedirs(f'{OUT}/deep', exist_ok=True)
     def fill(a, bad):   # fills holes from their surroundings, coarse to fine
@@ -127,5 +122,16 @@ elif part == 'deep':
         if n == 'M1': l = nd.gaussian_filter(l, 5)
         if n in ('M57', 'M27', 'M1'): l *= np.clip(({'M57': .72, 'M27': .82, 'M1': .92}[n] - rr) / .2, 0, 1)
         lin = np.sinh(l * stretch) / np.sinh(stretch); t = np.clip((1 - rr) / .22, 0, 1); lin *= t * t * (3 - 2 * t); hue = nd.gaussian_filter(a, (2, 2, 0)); hue = hue / np.maximum(hue.max(2, keepdims=True), 1e-3); hue = np.where(np.isfinite(hue), hue, 1)
+        if n == 'M42':
+            # Separate M43 for its own flux calibration. Keep the original Gaia plate solution.
+            e43, n43 = tan(83.88075, -5.267472, ra, de)
+            px, py = W/2 - .5 - e43/sc, H/2 - .5 - n43/sc
+            np.savez(f'{SRC}/deep/orion.npz', light=lin, x=px, y=py, scale=sc*60)
+            lin *= np.clip((np.hypot((X-px)*sc*60/5, (Y-py)*sc*60/6) - .74)/.26, 0, 1)
         out = np.power(lin, 1 / 2.4)[..., None] * (.55 + .45 * hue); im = Image.fromarray(np.clip(out * 255 + .5, 0, 255).astype(np.uint8)); im.save(f'{OUT}/deep/{n}.webp', quality=90, method=6); print(n, im.size, os.path.getsize(f'{OUT}/deep/{n}.webp') // 1024, 'kB')
     json.dump({n: {'half': MAPS[n][3] * 30} for n in MAPS if os.path.exists(f'{OUT}/deep/{n}.webp')}, open(f'{OUT}/deep/index.json', 'w'))   # several maps may be built at once
+
+elif part == 'atlas':
+    import runpy
+    build = runpy.run_path(os.path.join(os.path.dirname(__file__), 'build-atlas.py'))['build']
+    build(SRC, OUT, FIELDS, read, pack)

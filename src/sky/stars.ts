@@ -20,7 +20,7 @@ const make = (n: number): Stars => ({ pos: new Float32Array(n * 3), mag: new Flo
 export function unpack(u: Uint32Array) { const n = u.length / 2, s = make(n); for (let i = 0; i < n; i++) { const a = u[i * 2], b = u[i * 2 + 1]; put(s, i, (a >>> 10) / 4194304 * 360, (b >>> 10) / 4194304 * 180 - 90, (a & 1023) / 50 - 2, (b & 1023) / 300 - 0.5); } return s; }
 
 interface Tile { s: Stars | null; dens: number; used: number }
-interface Field { dir: THREE.Vector3; r: number; cos: number; s: Stars; to: number }
+interface Field { id: string; dir: THREE.Vector3; r: number; cos: number; s?: Stars; pending?: boolean; to: number }
 const across = (band: number) => Math.max(1, Math.round(36 * Math.cos((band * 10 - 85) * DEG)));
 
 /** Real stars for the piece of sky you point at. Tiles come from the game's own files, and only the last few dozen are kept. */
@@ -28,21 +28,35 @@ export class StarTiles {
   private base = ''; private got = new Map<string, Tile>(); private fields: Field[] = []; private news = false; private n = 0; private shown = '';
   constructor(private hidden: (d: THREE.Vector3) => boolean) {}
   async load(base: string) {
-    this.base = base; const [i, b] = await Promise.all([fetch(base + 'fields.json').then((r) => r.json()), fetch(base + 'fields.bin').then((r) => r.arrayBuffer())]) as [{ fields: [string, number, number, number, number, number, number][] }, ArrayBuffer];
-    this.fields = i.fields.map(([, ra, dec, r, at, n, to]) => ({ dir: vec(ra, dec), r, cos: Math.cos(r * DEG), s: this.hide(unpack(new Uint32Array(b, at * 8, n * 2))), to }));
+    this.base = base;
+    const { fields }: { fields: [string, number, number, number, number][] } = await fetch(base + 'fields.json').then(r => r.json());
+    this.fields = fields.map(([id, ra, dec, r, to]) => ({ id, dir: vec(ra, dec), r, cos: Math.cos(r * DEG), to }));
+  }
+  private async loadField(f: Field) {
+    f.pending = true;
+    try {
+      const response = await fetch(this.base + 'fields/' + f.id + '.bin');
+      if (response.ok) {
+        f.s = this.hide(unpack(new Uint32Array(await response.arrayBuffer())));
+        this.news = true;
+      }
+    } catch { /* Keep the Tycho tile if the field is unavailable. */ }
   }
   /** Close pairs the surveys blend together are drawn by hand, so their catalogue stars are left out. */
   private hide(s: Stars) { const v = new THREE.Vector3(); for (let i = 0; i < s.mag.length / 2; i++) if (this.hidden(v.fromArray(s.pos, i * 3))) s.mag[i * 2] = 40; return s; }
   private async fetch(id: string, band: number, col: number, t: Tile) {
     try {
-      const r = await fetch(`${this.base}sky/${id}.bin`); if (!r.ok) return; const d = new DataView(await r.arrayBuffer()), n = d.byteLength / 6, s = make(n), w = 360 / across(band); let k = 0; const v = new THREE.Vector3();
-      for (let i = 0; i < n; i++) { const o = i * 6, m = SPLIT + d.getUint8(o + 4) / 60; put(s, i, (col + (d.getUint16(o, true) + 0.5) / 65536) * w, band * 10 - 90 + (d.getUint16(o + 2, true) + 0.5) / 6553.6, m, d.getUint8(o + 5) / 85 - 0.5); if (m < 11) k++; v.fromArray(s.pos, i * 3); if (this.fields.some((f) => f.dir.dot(v) > f.cos)) s.mag[i * 2] = 40; }
+      const r = await fetch(`${this.base}sky/${id}.bin`); if (!r.ok) return; const d = new DataView(await r.arrayBuffer()), n = d.byteLength / 6, s = make(n), w = 360 / across(band); let k = 0;
+      for (let i = 0; i < n; i++) { const o = i * 6, m = SPLIT + d.getUint8(o + 4) / 60; put(s, i, (col + (d.getUint16(o, true) + 0.5) / 65536) * w, band * 10 - 90 + (d.getUint16(o + 2, true) + 0.5) / 6553.6, m, d.getUint8(o + 5) / 85 - 0.5); if (m < 11) k++; }
       const area = w * (Math.sin((band * 10 - 80) * DEG) - Math.sin((band * 10 - 90) * DEG)) / DEG; t.s = this.hide(s); t.dens = k / area; this.news = true;
     } catch { this.got.delete(id); }
   }
   /** Asks for the tiles within `reach` degrees. True when what is loaded has changed since the last time. */
   want(dir: THREE.Vector3, reach: number, limit: number) {
     if (limit <= SPLIT) return false; const dec = Math.asin(THREE.MathUtils.clamp(dir.z, -1, 1)) / DEG, ra = (Math.atan2(dir.y, dir.x) / DEG + 360) % 360, ids: string[] = []; this.n++;
+    for (const f of this.fields) {
+      if (!f.pending && f.dir.dot(dir) > Math.cos((reach + f.r) * DEG)) void this.loadField(f);
+    }
     for (let b = Math.max(0, Math.floor((dec + 90 - reach) / 10)); b <= Math.min(17, Math.floor((dec + 90 + reach) / 10)); b++) {
       const n = across(b), w = 360 / n, top = Math.min(89.99, Math.max(Math.abs(dec - reach), Math.abs(dec + reach))), half = Math.min(180, top > 89 ? 180 : reach / Math.cos(top * DEG)); for (let c = Math.floor((ra - half) / w); c <= Math.floor((ra + half) / w); c++) { const id = `${b}-${((c % n) + n) % n}`; if (!ids.includes(id)) ids.push(id); }
     }
@@ -52,8 +66,12 @@ export class StarTiles {
   }
   /** Copies every star within `reach` degrees and brighter than `limit`. Returns how many. */
   gather(dir: THREE.Vector3, reach: number, limit: number, P: Float32Array, M: Float32Array, C: Float32Array) {
-    const cos = Math.cos(reach * DEG); let k = 0; const add = (s: Stars) => { const { pos, mag, col } = s; for (let i = 0, n = mag.length / 2; i < n && k < CAP; i++) { const m = mag[i * 2], x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (m > limit || x * dir.x + y * dir.y + z * dir.z < cos) continue; P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; M[k * 2] = m; M[k * 2 + 1] = 0; C[k * 3] = col[i * 3]; C[k * 3 + 1] = col[i * 3 + 1]; C[k * 3 + 2] = col[i * 3 + 2]; k++; } };
-    const near = this.fields.filter((f) => f.dir.angleTo(dir) < (reach + f.r) * DEG); near.forEach((f) => add(f.s)); for (const t of this.got.values()) if (t.s && t.used === this.n) add(t.s);
+    // Prefer the deeper field in overlaps. Keep Tycho stars until Gaia arrives.
+    const near = this.fields.filter(f => f.s && f.dir.dot(dir) > Math.cos((reach + f.r) * DEG)).sort((a,b) => b.to - a.to);
+    const covered: Field[] = [], point = new THREE.Vector3();
+    const cos = Math.cos(reach * DEG); let k = 0; const add = (s: Stars) => { const { pos, mag, col } = s; for (let i = 0, n = mag.length / 2; i < n && k < CAP; i++) { const m = mag[i * 2], x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (m > limit || x * dir.x + y * dir.y + z * dir.z < cos) continue; point.set(x,y,z); if (covered.some(f => f.dir.dot(point) > f.cos)) continue; P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z; M[k * 2] = m; M[k * 2 + 1] = 0; C[k * 3] = col[i * 3]; C[k * 3 + 1] = col[i * 3 + 1]; C[k * 3 + 2] = col[i * 3 + 2]; k++; } };
+    for (const f of near) { add(f.s!); covered.push(f); }
+    for (const t of this.got.values()) if (t.s && t.used === this.n) add(t.s);
     if (limit < DEEP) return k;
     // below the survey: as many as there should be, given how many brighter stars are there. Seeded by place, so they never move
     const dec = Math.asin(THREE.MathUtils.clamp(dir.z, -1, 1)) / DEG, ra = (Math.atan2(dir.y, dir.x) / DEG + 360) % 360, v = new THREE.Vector3();

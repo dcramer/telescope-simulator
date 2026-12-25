@@ -1,0 +1,12 @@
+Telescope Simulator
+Copyright 2026 David Cramer
+
+The code is licensed under the Apache License 2.0. See LICENSE.
+
+Some files in this repository come from other people and keep their own licences:
+
+- public/data/stars.bin and public/data/names.json are converted from the HYG Database by David Nash, CC BY-SA 4.0.
+- public/audio/owl.mp3 is by Michael and Katie LaTour, CC BY-SA 4.0.
+- Constellation figures and Messier positions come from d3-celestial by Olaf Frohn, BSD 3-Clause.
+
+CREDITS.md and docs/AUDIO_CREDITS.md list every source.

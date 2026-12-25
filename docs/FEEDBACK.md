@@ -46,6 +46,8 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 22 | A simple start screen: just "Start new game", no settings | Done | Settings and lessons are in the Field Guide |
 | 23 | Choose the time of year | Done | Four seasons, each a real date |
 | 24 | Maybe choose the Moon: full, or not | Done | None, half or full |
+| 43 | A compass on the watch as well | In progress | |
+| 44 | See your arms all the time, as in other first-person games | In progress | |
 
 ## Later
 

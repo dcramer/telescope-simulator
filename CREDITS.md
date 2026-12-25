@@ -9,6 +9,8 @@
 | Moon colour and terrain (`moon-*.webp`) | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720), NASA's Scientific Visualization Studio, from LRO data | Public domain |
 | Milky Way (`milkyway.webp`) | [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851), NASA/Goddard Space Flight Center Scientific Visualization Studio | Public domain |
 
+`yard-light.bin` is made by `tools/bake-light.mjs` from the game's own yard.
+
 The star files are converted from HYG and stay under CC BY-SA 4.0. `tools/build-data.mjs` does the conversion.
 
 ## Software and fonts

@@ -15,6 +15,13 @@ npm run build   # production build in dist/
 It needs a desktop browser with WebGL 2, a keyboard and a mouse.
 
 - [Game design](docs/GAME_DESIGN.md)
+- [Feedback and to-dos](docs/FEEDBACK.md)
 - [Credits and data licences](CREDITS.md)
+- [Notes for coding agents](AGENTS.md)
 
 `dev.html` is a test bench for single views of the sky, yard and gear. It is not part of the production build.
+
+## License
+
+The code is under the [Apache License 2.0](LICENSE). Some data and sounds keep their own licences, listed in [NOTICE](NOTICE)
+and [CREDITS.md](CREDITS.md).

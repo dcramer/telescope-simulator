@@ -50,6 +50,19 @@ swap between them on the same target and compare.
 
 Magnification, field of view and brightness all come from the real formulas, so swapping parts teaches optics by itself.
 
+### Handling gear
+
+Everything is carried by hand, one thing at a time, and goes back where it came from. There are no quick swaps.
+
+- **The shed:** all the gear lives in a walk-in shed beside the pad. Tubes and the parts case are on the bench, weights under it,
+  mounts on crates, tripods on the floor.
+- **The shed light:** off, red or white. Red strips light the whole room without touching your night vision. White is easier to
+  work in, but step back outside and you are half blind for about a minute.
+- **The case:** eyepieces, Barlow, filters, diagonal and finders share one hard case with a foam cutout for each piece.
+- **Changing an eyepiece:** take the old one out, walk it back to the case, press it into its own cutout, pick up the next one,
+  carry it over, fit it, refocus.
+- **Taking things apart:** in reverse order. Eyepiece, diagonal and finder come off before the tube does.
+
 ## Setting up
 
 | Step | What you do | If you skip it |

@@ -58,8 +58,8 @@ export class Rig {
       case 'finder': return !s ? no('This needs a telescope first') : this.finder ? no('There is already a finder on it') : yes;
       case 'diagonal': return !s ? no('This needs a telescope first') : !s.diagonal ? no('A Newtonian does not need one: you already look in from the side') : this.diagonal ? no('It already has one') : this.eyepiece || this.barlow ? no('Take the eyepiece out first') : yes;
       case 'barlow': return !s ? no('This needs a telescope first') : s.diagonal && !this.diagonal ? no('Fit the star diagonal first') : this.eyepiece ? no('Take the eyepiece out first: the Barlow goes under it') : this.barlow ? no('It already has one') : yes;
-      case 'eyepiece': return !s ? no('This needs a telescope first') : s.diagonal && !this.diagonal ? no('Fit the star diagonal first') : this.eyepiece ? yes : yes;
-      case 'filter': return !this.eyepiece ? no('Filters screw into an eyepiece. Fit one first') : yes;
+      case 'eyepiece': return !s ? no('This needs a telescope first') : s.diagonal && !this.diagonal ? no('Fit the star diagonal first') : this.eyepiece ? no('Take the other eyepiece out first') : yes;
+      case 'filter': return !this.eyepiece ? no('Filters screw into an eyepiece. Fit one first') : this.filter ? no('Unscrew the other filter first') : yes;
       default: return !s ? no('This clips over the front of a telescope') : this.capOn ? no('Take the dust cap off first') : this.mask ? no('It is already on') : yes;
     }
   }
@@ -75,7 +75,7 @@ export class Rig {
     const r = () => Math.random() * 2 - 1;
     switch (p.kind) {
       case 'base': this.base = id; if (id !== 'dobBase') { const an = Math.random() * 6.28; this.tiltX = Math.cos(an) * 2.6 * DEG; this.tiltZ = Math.sin(an) * 2.6 * DEG; } else { this.tiltX = this.tiltZ = 0; this.a = 0; this.d = 35 * DEG; } break;
-      case 'head': this.head = id as HeadId; this.weightPos = HEADS[this.head].bar[0]; if (this.equatorial) { this.a = -90 * DEG; this.d = 0; this.polarAz = (1.6 + Math.random() * 1.2) * (Math.random() < 0.5 ? -1 : 1) * DEG; this.polarAlt = (1.2 + Math.random()) * (Math.random() < 0.5 ? -1 : 1) * DEG; } else { this.a = 0; this.d = 0; this.polarAz = this.polarAlt = 0; } break;
+      case 'head': this.head = id as HeadId; this.weightPos = HEADS[this.head].bar[1] * 0.8; if (this.equatorial) { this.a = -90 * DEG; this.d = 0; this.polarAz = (1.6 + Math.random() * 1.2) * (Math.random() < 0.5 ? -1 : 1) * DEG; this.polarAlt = (1.2 + Math.random()) * (Math.random() < 0.5 ? -1 : 1) * DEG; } else { this.a = 0; this.d = 0; this.polarAz = this.polarAlt = 0; } break;
       case 'weight': this.weights.push(id); break;
       case 'scope': this.scope = id as ScopeId; this.slide = id === 'dob' ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.035 + Math.random() * 0.025); this.capOn = true; (this.models[id].extra as B.ScopeModel).cap.visible = true; this.focus = 5 * r() + 6; break;
       case 'finder': this.finder = id as FinderId; { const e = id === 'finder850' ? 1.1 : 1.8, an = Math.random() * 6.28; this.finderX = Math.cos(an) * e * DEG; this.finderY = Math.sin(an) * e * DEG; } break;
@@ -87,7 +87,7 @@ export class Rig {
   /** Parts that must come off before this one can. */
   blocker(id: string): Fit {
     const k = PART[id].kind;
-    if (k === 'base' && (this.head || this.scope)) return no('Take the top off first'); if (k === 'head' && this.scope) return no('Take the telescope off first'); if (k === 'head' && this.weights.length) return no('Take the counterweights off first');
+    if (k === 'base' && (this.head || this.scope)) return no('Take the top off first'); if (k === 'head' && this.scope) return no('Take the telescope off first'); if (k === 'scope') { const on = this.eyepiece ? 'eyepiece' : this.barlow ? 'Barlow' : this.diagonal ? 'diagonal' : this.finder ? 'finder' : this.mask ? 'mask' : ''; if (on) return no(`Take the ${on} off first`); } if (k === 'eyepiece' && this.filter) return no('Unscrew the filter first'); if (k === 'head' && this.weights.length) return no('Take the counterweights off first');
     if (k === 'diagonal' && (this.eyepiece || this.barlow)) return no('Take the eyepiece out first'); if (k === 'barlow' && this.eyepiece) return no('Take the eyepiece out first'); return yes;
   }
   /** Removes a part, and anything riding on it. Returns every id that came off. */

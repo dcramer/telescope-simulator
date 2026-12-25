@@ -9,8 +9,8 @@ type Tab = 'sky' | 'gear' | 'nights' | 'keys';
 const TABS: [Tab, string][] = [['sky', 'What to look at'], ['gear', 'Gear'], ['nights', 'Nights'], ['keys', 'Keys and settings']];
 const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 const where = (az: number, alt: number) => `${alt > 72 ? 'Almost overhead' : `${POINTS[Math.round(az / 45) % 8].replace(/^./, (c) => c.toUpperCase())}, ${alt < 15 ? 'low down' : alt < 32 ? 'a third of the way up' : alt < 52 ? 'half way up' : 'high up'}`}`;
-const KEYS: [string, string][] = [['W A S D', 'walk, or move the view'], ['Shift', 'run, or make fine adjustments'], ['E', 'use what is outlined, or step back'], ['X', 'take a part off'], ['Q', 'put back what you are holding'], ['Tab', 'open or close this notebook'], ['L', 'headlamp: red, white, off'], ['T', 'laser pointer to your target'], ['G', 'send the equatorial mount to your target'], ['C', 'trace the constellations'], ['Right mouse', 'look closer']];
-const EYE_KEYS: [string, string][] = [['Scroll', 'focus (hold Shift for the fine knob)'], ['1 to 6', 'swap eyepiece: 40, 32, 20, 13, 9, 6 mm'], ['M', 'Bahtinov mask on or off'], ['N', 'change filter'], ['F', 'switch between finder and eyepiece']];
+const KEYS: [string, string][] = [['W A S D', 'walk, or move the view'], ['Shift', 'run, or make fine adjustments'], ['E', 'use what is outlined, or step back'], ['X', 'take a part off'], ['Tab', 'open or close this notebook'], ['L', 'headlamp: red, white, off'], ['T', 'laser pointer to your target'], ['G', 'send the equatorial mount to your target'], ['C', 'trace the constellations'], ['Right mouse', 'look closer']];
+const EYE_KEYS: [string, string][] = [['Scroll', 'focus (hold Shift for the fine knob)'], ['F', 'switch between finder and eyepiece']];
 
 /** The field notebook. It holds everything a HUD would otherwise shout at you. */
 export class Notebook {
@@ -23,7 +23,7 @@ export class Notebook {
   toggle(to = !this.open) { if (to === this.open) return; this.open = to; const g = this.g; g.paused = to; g.sound.page(); this.el.hidden = !to; if (to) { document.exitPointerLock?.(); this.draw(); (this.el.querySelector('.tabs [aria-selected=true]') as HTMLElement)?.focus({ preventScroll: true }); } else g.lock(); }
   private act(a: string, v: string) {
     const g = this.g; if (a === 'tab') this.tab = v as Tab; else if (a === 'target') g.target = g.target?.id === v ? null : TARGETS.find((t) => t.id === v)!; else if (a === 'laser') { g.laser = true; return this.toggle(false); } else if (a === 'goto') { this.toggle(false); return g.sendMount(); }
-    else if (a === 'setup') { const [s, h] = v.split('|'); if (g.mode !== 'walk') g.leave(); g.quickSetup(s as ScopeId, h); g.say(`The ${SCOPES[s as ScopeId].name} is set up on the pad`); return this.toggle(false); } else if (a === 'clear') { if (g.mode !== 'walk') g.leave(); g.clearRig(); g.onChange(); }
+    
     else if (a === 'night') g.setNight(v); else if (a === 'wait') g.wait(+v); else if (a === 'lesson') { this.toggle(false); g.startLesson(v); return; } else if (a === 'quit') { this.toggle(false); document.exitPointerLock?.(); return this.quit(); } g.sound.click(); this.draw();
   }
   draw() {
@@ -32,7 +32,7 @@ export class Notebook {
   }
   private left() {
     const g = this.g, steps = g.lesson.steps(g.rig, g.progress), i = steps.findIndex((s) => !s.done), n = steps[i], ms = g.sky.eph.ms;
-    return `<h2>${g.lesson.title}</h2><p class="soft">${localDate(ms)}, ${localTime(ms)}</p>` + (n ? `<div class="next"><b>${n.text}</b><p>${n.how}</p><p class="why">${n.why}</p></div>` : `<div class="next"><b>${steps.length ? 'Everything here is done' : 'The night is yours'}</b><p>${steps.length ? 'Pick anything on the right and go and find it.' : 'Carry something to the pad to start, or let the Gear page set a telescope up for you.'}</p></div>`)
+    return `<h2>${g.lesson.title}</h2><p class="soft">${localDate(ms)}, ${localTime(ms)}</p>` + (n ? `<div class="next"><b>${n.text}</b><p>${n.how}</p><p class="why">${n.why}</p></div>` : `<div class="next"><b>${steps.length ? 'Everything here is done' : 'The night is yours'}</b><p>${steps.length ? 'Pick anything on the right and go and find it.' : 'Carry something to the pad to start, or see the Gear page for what goes with what.'}</p></div>`)
       + `<ul class="steps">${steps.map((s, k) => `<li class="${s.done ? 'done' : k === i ? 'now' : ''}">${s.text}</li>`).join('')}</ul>`;
   }
   private sky() {
@@ -44,7 +44,7 @@ export class Notebook {
     const g = this.g, R = g.rig, o = (() => { const m = g.mode; g.mode = 'eyepiece'; const x = g.optic(); g.mode = m; return x; })(), S = R.spec;
     const sets: [ScopeId, string, string][] = [['dob', '', 'Dobsonian base'], ['refractor', 'altaz', 'alt-az head'], ['mak', 'altaz', 'alt-az head'], ['newtonian', 'eq', 'equatorial mount'], ['sct8', 'eq', 'equatorial mount'], ['sct14', 'heavyEq', 'heavy equatorial mount']];
     return `<h2>${S ? S.name : 'Nothing set up yet'}</h2>${o && S ? `<p class="soft">${S.type} with the ${EYEPIECES[R.eyepiece as EyepieceId].name} eyepiece${R.barlow ? ' and 2x Barlow' : ''}</p><dl><dt>Magnification</dt><dd>${Math.round(o.power)}x</dd><dt>Field of view</dt><dd>${o.field.toFixed(2)}°, or ${(o.field / 0.52).toFixed(1)} Moons wide</dd><dt>Exit pupil</dt><dd>${(o.aperture / o.power).toFixed(1)} mm</dd><dt>Faintest star</dt><dd>magnitude ${limitMag(o).toFixed(1)}</dd></dl><p class="why">${o.power} = ${S.focal} mm ÷ ${EYEPIECES[R.eyepiece as EyepieceId].f} mm${R.barlow ? ' × 2' : ''}</p>`.replace(`>${o.power} =`, `>${Math.round(o.power)}x =`) : '<p>Fit a telescope and an eyepiece to see what they do together.</p>'}
-      <h3>Set one up for me</h3><p class="soft">Skips the carrying, balancing and alignment.</p>${sets.map(([s, h, n]) => `<button class="row" data-do="setup" data-v="${s}|${h}"><b>${SCOPES[s].name}<i>${SCOPES[s].aperture} mm</i></b><span>${SCOPES[s].type} on the ${n}. ${SCOPES[s].note}</span></button>`).join('')}${R.base ? '<button class="act" data-do="clear">Put everything away</button>' : ''}`;
+      <h3>The telescopes</h3>${sets.map(([s, , n]) => `<div class="row"><b>${SCOPES[s].name}<i>${SCOPES[s].aperture} mm, ${SCOPES[s].mass} kg</i></b><span>${SCOPES[s].type}. ${SCOPES[s].note} Goes on the ${n}${SCOPES[s].diagonal ? ' and needs the star diagonal' : ''}.</span></div>`).join('')}`;
   }
   private nights() { const g = this.g; return `<h2>Nights</h2><p class="soft">The sky is the real one for each date, seen from 40° north.</p>${NIGHTS.map((n) => `<button class="row" data-do="night" data-v="${n.id}" aria-pressed="${g.night.id === n.id}"><b>${n.name}</b><span>${n.note}</span></button>`).join('')}<h3>Let time pass</h3>${[[15, '15 minutes'], [60, '1 hour'], [180, '3 hours']].map(([m, t]) => `<button class="act" data-do="wait" data-v="${m}">${t}</button>`).join('')}<h3>Lessons</h3>${LESSONS.map((l) => `<button class="row" data-do="lesson" data-v="${l.id}" aria-pressed="${l.id === g.lesson.id}"><b>${l.title}</b><span>${l.blurb}</span></button>`).join('')}`; }
   private keys() {

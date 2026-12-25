@@ -1,7 +1,6 @@
 import type { Rig } from '../gear/rig';
 import { SCOPES, type HeadId, type ScopeId } from '../gear/specs';
 import { DEG } from '../core/noise';
-import { SITE } from '../sky/ephem';
 import { MakeTime, SearchMoonPhase } from 'astronomy-engine';
 
 export interface Progress { finderAligned: boolean; polarDone: boolean; logged: Set<string>; focused: boolean; lightsOut: boolean; lit: string[]; adapted: number; lookedAt: string; usedPowers: number; usedMask: boolean; /** what is worth looking at on the night you chose */ plan?: Goal[] }
@@ -50,8 +49,8 @@ export function setupSteps(r: Rig, p: Progress, scope: ScopeId, head: HeadId | '
     out.push(s(r.base === base && r.tiltAngle < 0.22 * DEG, 'Level the tripod', 'Look at the tripod and press E. Adjust the legs until the bubble is inside the ring.', eq ? 'It is more stable when level, and polar aligning is easier.' : 'It is more stable when level, and the telescope turns evenly.'));
     out.push(s(r.head === head, `Put the ${head === 'heavyEq' ? 'heavy ' : ''}${eq ? 'equatorial mount' : 'alt-az head'} on the tripod`, 'It is on the crates, on the left as you walk into the shed.', eq ? 'This mount can follow the stars as they move across the sky.' : 'It moves up, down, left and right. It does not follow the stars, so you have to.'));
     if (eq) { const on = r.head === head;
-      out.push(s(on && r.facingNorth, 'Point the mount north', 'Look at the mount and press E. Turn it until the star on your watch’s compass is at the top. N on a compass is magnetic north, which is a little off here. The star is true north.', 'This gets the mount close to Polaris, the North Star. Polaris is not very bright. To find it, follow the two stars at the front of the Big Dipper’s bowl.', 'Polaris'));
-      out.push(s(on && r.latitudeSet, `Set the mount’s scale to ${Math.round(SITE.lat)}`, `The scale is on the side of the mount. Press W and S until the red pointer is at ${Math.round(SITE.lat)}.`, `Polaris is as high in the sky as your latitude. This yard is ${Math.round(SITE.lat)} degrees north, so Polaris is ${Math.round(SITE.lat)} degrees up.`)); }
+      out.push(s(on && r.facingNorth, 'Point the mount north', 'Look at the mount and press R to turn it. Use the compass on your watch. N is magnetic north, which is a little off here. The star is true north.', 'This gets the mount close to Polaris, the North Star. Polaris is not very bright. There is a sketch in the shed that shows how to find it.', 'Polaris'));
+      out.push(s(on && r.latitudeSet, 'Tilt the mount to match your latitude', 'Look at the mount and press Z. It has a scale on its side. The latitude of this yard is written on the notes in the shed.', 'Polaris is as high above the horizon as your latitude, so this points the mount at the right height.')); }
     if (eq) out.push(s(r.head === head && r.weights.length >= (scope === 'sct14' ? 3 : scope === 'sct8' ? 2 : 1), `Put ${scope === 'sct14' ? 'all three counterweights' : scope === 'sct8' ? 'both counterweights' : 'a counterweight'} on the bar`, 'They are on the shelf under the bench in the shed. The gear notes on the shed wall say how much each telescope needs.', 'Always add the weights before the telescope. Without them, the telescope swings down and hits the tripod.'));
   }
   out.push(s(on, `Put the ${S.name} telescope on the ${head ? 'mount' : 'base'}`, scope === 'dob' ? 'It is the tall blue tube standing on the right in the shed.' : 'It is on the bench in the shed.', S.note));

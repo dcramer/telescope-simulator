@@ -59,8 +59,8 @@ export class Sky {
           float id = dot(position, vec3(917.0,331.0,127.0));
           float tw = 1.0 + uTwinkle*(0.10+0.45*pow(1.0-s,3.0))*(sin(uTime*(7.0+5.0*h(id))+id)*0.6+sin(uTime*(13.0+9.0*h(id+3.0))+id*2.0)*0.4);
           vI = uGain*min(pow(b,uGamma),60.0)*smoothstep(0.5,2.2,b)*tw; float R = aMag.y*uPpr; vI *= mix(1.0,0.14,smoothstep(1.0,4.0,R))*(1.0-smoothstep(6.0,14.0,R)); // a resolved disc keeps only its glow
-          float lb = min(log(max(b,1.0)), 5.2);
-          vS = uPsf*(1.0+0.10*lb*step(uDefocus,2.0)); vH = uHalo*lb;
+          float lb0 = log(max(b,1.0)), lb = min(lb0, 5.2);
+          vS = uPsf*(1.0+(0.10*lb+0.05*pow(clamp(lb0-2.6,0.0,6.0),1.45))*step(uDefocus,2.0)); vH = uHalo*lb;
           vec3 sat = pow(aCol, vec3(1.7)); vC = mix(vec3(dot(sat,vec3(0.33)))*1.3, sat, clamp(0.22+lb*0.19,0.0,1.0)); vC = mix(vC, vC*vec3(1.12,0.93,0.8), clamp((X-1.5)*0.12,0.0,1.0));
           vSpk = uSpikes*clamp(lb-3.2,0.0,6.0); if (uBaht > 0.5) vSpk = clamp(lb-1.5,0.0,8.0)*2.2;
           gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);

@@ -98,7 +98,7 @@ light has a real switch that you walk up to and press.
 | Tube, finder, diagonal, eyepiece | Click into place | No view, or nothing to aim with |
 | Balance | Both axes: weights for one, sliding the tube for the other | Motor strains and slips, and the scope swings when you let go |
 | Caps off | Remove the dust cap | A perfectly black view. Everyone does it once |
-| Rough alignment | Turn the mount until the watch compass shows true north, then set the latitude scale to 40 | Polaris is not in the polar scope at all |
+| Rough alignment | Turn the mount until the watch compass shows true north, then tilt it until the scale matches the latitude in the shed notes. The prompts never give the number | Polaris is not in the polar scope at all |
 | Polar align | Put Polaris on its mark in the mount's own polar scope, using the fine bolts | Targets drift |
 | Hand controller | Plug it in, centre one bright star, then choose from a list and the mount goes there | You find things by hand |
 | Align finder | Match finder and eyepiece on one object | You aim well and see nothing |

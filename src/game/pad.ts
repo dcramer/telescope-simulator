@@ -26,12 +26,12 @@ export class Pad {
   hang(on: THREE.Object3D) { const m = this.model.group; if (m.parent === on) return; on.add(m); m.position.copy(PAD_REST.p); m.quaternion.copy(PAD_REST.q); m.scale.setScalar(1); }
   key(c: string) {
     const g = this.g, st = this.stage, l = st === 'star' || st === 'list' ? this.list() : [];
-    if (c === 'KeyW' || c === 'ArrowUp' || c === 'KeyS' || c === 'ArrowDown') { if (l.length) { this.sel = (this.sel + (c === 'KeyW' || c === 'ArrowUp' ? -1 : 1) + l.length) % l.length; g.sound.click(); } return; }
-    if (c === 'KeyE' || c === 'Enter') { g.sound.click(); if (st === 'star' || st === 'list') { const t = l[Math.min(this.sel, l.length - 1)]; if (t) g.sendTo(t); } else if (st === 'polar') g.leave(); else if (st === 'centre') g.leave(); }
+    if (c === 'KeyW' || c === 'ArrowUp' || c === 'KeyS' || c === 'ArrowDown') { if (st === 'centre') { this.waiting = false; this.star = null; this.sel = 0; g.sound.click(); return; } if (l.length) { this.sel = (this.sel + (c === 'KeyW' || c === 'ArrowUp' ? -1 : 1) + l.length) % l.length; g.sound.click(); } return; }
+    if (c === 'KeyE' || c === 'Enter') { g.sound.click(); if (st === 'star' || st === 'list') { const t = l[Math.min(this.sel, l.length - 1)]; if (t) g.sendTo(t); } else if (st === 'polar') g.leave(); else if (st === 'centre') g.sendTo(this.star!); }
   }
   lines(): string[] {
     const l = this.list(), i = Math.min(this.sel, Math.max(0, l.length - 1)), t = l[i], a = t?.dir(), at = a ? `${Math.round(Math.asin(a.y) / DEG)}° up, ${POINTS[Math.round(((Math.atan2(a.x, -a.z) / DEG + 360) % 360) / 45) % 8]}` : '';
-    switch (this.stage) { case 'polar': return ['Not ready yet', 'Polar align', 'the mount first', '']; case 'moving': return ['Moving to', this.goal!.name, '', 'Please wait']; case 'centre': return ['Look in the eyepiece', `Centre ${this.star!.name}`, 'Then press G', '']; case 'star': return ['Choose a star to start', `> ${t?.name ?? 'None are up'}`, at, `${i + 1} of ${l.length}`]; default: return ['Go to', `> ${t?.name ?? 'Nothing is up'}`, at, `${i + 1} of ${l.length}`]; }
+    switch (this.stage) { case 'polar': return ['Not ready yet', 'Polar align', 'the mount first', '']; case 'moving': return ['Moving to', this.goal!.name, '', 'Please wait']; case 'centre': return ['Centre in eyepiece', this.star!.name, 'E  go to it again', 'W S  other star']; case 'star': return ['Choose a star to start', `> ${t?.name ?? 'None are up'}`, at, `${i + 1} of ${l.length}`]; default: return ['Go to', `> ${t?.name ?? 'Nothing is up'}`, at, `${i + 1} of ${l.length}`]; }
   }
   draw() {
     const L = this.lines(), s = L.join('|'); if (s === this.shown) return; this.shown = s; const c = this.model.ctx, { w, h } = LCD; c.fillStyle = '#1c0503'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff5236'; c.textBaseline = 'middle'; c.font = '400 32px "B612 Mono"'; c.fillText(L[0], 18, 30, w - 36); c.font = '700 48px "B612 Mono"'; c.fillText(L[1], 18, 85, w - 36); c.font = '400 34px "B612 Mono"'; c.fillText(L[2], 18, 138, w - 36); c.fillText(L[3], 18, 180, w - 36); this.model.tex.needsUpdate = true;

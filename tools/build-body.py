@@ -2,7 +2,7 @@
 
 Source: https://github.com/microsoft/Microsoft-Rocketbox, folder Assets/Avatars/Adults/Male_Adult_04.
 Run inside Blender with BODY_SRC set to that folder. The mesh is made four times finer. The head becomes a separate mesh
-that only casts a shadow, and the bones of the face are folded into it.
+that casts a shadow and shows in mirrors, and the bones of the face are folded into it.
 """
 import bpy, os, bmesh
 SRC = os.environ['BODY_SRC']; OUT = os.environ.get('BODY_OUT', 'public/data/body.glb')
@@ -31,10 +31,15 @@ for f, col in (('color', True), ('normal', False)):
     im = bpy.data.images.load(f'{SRC}/Textures/m006_body_{f}.tga'); t = nt.nodes.new('ShaderNodeTexImage'); t.image = im
     if col: nt.links.new(t.outputs[0], b.inputs['Base Color'])
     else: im.colorspace_settings.name = 'Non-Color'; n = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t.outputs[0], n.inputs['Color']); nt.links.new(n.outputs[0], b.inputs['Normal'])
-plain = bpy.data.materials.new('shadow')
-for o, m in ((ob, mat), (head, plain)):
-    o.data.materials.clear(); o.data.materials.append(m)
-    for p in o.data.polygons: p.material_index = 0; p.use_smooth = True
+def skin(name, file, size, hair=False):
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value = 0.6
+    im = bpy.data.images.load(f'{SRC}/Textures/{file}.tga'); im.scale(size, size); t = nt.nodes.new('ShaderNodeTexImage'); t.image = im; nt.links.new(t.outputs[0], b.inputs['Base Color'])
+    if hair: nt.links.new(t.outputs[1], b.inputs['Alpha'])
+    return m
+faces = [0 if 'head' in mats[p.material_index] else 1 for p in head.data.polygons]
+ob.data.materials.clear(); ob.data.materials.append(mat); head.data.materials.clear(); head.data.materials.append(skin('face', 'm006_head_color', 1024)); head.data.materials.append(skin('hair', 'm006_opacity_color', 512, True))
+for p in ob.data.polygons: p.material_index = 0; p.use_smooth = True
+for p, i in zip(head.data.polygons, faces): p.material_index = i; p.use_smooth = True
 s = ob.modifiers.new('fine', 'SUBSURF'); s.levels = 1; s.boundary_smooth = 'PRESERVE_CORNERS'; bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_move_to_index(modifier='fine', index=0); bpy.ops.object.modifier_apply(modifier='fine')
 bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
 for e in list(arm.data.edit_bones):

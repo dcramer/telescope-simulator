@@ -34,7 +34,7 @@ describe('files', () => {
   const m = JSON.parse(readFileSync(DIR + 'manifest.json', 'utf8'));
   it('has every clip the game asks for', () => {
     const src = readFileSync('src/game/audio.ts', 'utf8'), have = new Set([...Object.keys(m.fx.clips), ...Object.keys(m.far.clips), ...Object.keys(m.owl.clips)]);
-    const asked = [...src.matchAll(/play\('([a-z-]+)'/g), ...src.matchAll(/\['([a-z-]+)', 0?\.?\d/g), ...src.matchAll(/'((?:thud|metal|switch|door)-[a-z]+)'/g)].map((x) => x[1]).filter((k) => !k.endsWith('-'));
+    const asked = [...src.matchAll(/\bp\('([a-z-]+)'/g), ...src.matchAll(/play\('([a-z-]+)'/g), ...src.matchAll(/\['([a-z-]+)', 0?\.?\d/g), ...src.matchAll(/'((?:thud|metal|switch|door)-[a-z]+)'/g)].map((x) => x[1]).filter((k) => !k.endsWith('-'));
     expect(asked.length).toBeGreaterThan(40); for (const k of [...asked, ...['grass', 'stone', 'wood', 'concrete', 'tile', 'rug', 'deck'].map((s) => 'step-' + s)]) expect(have.has(k), k).toBe(true);
     for (const s of ['grass', 'stone', 'wood', 'concrete', 'tile', 'rug', 'deck']) expect(m.fx.clips['step-' + s].length).toBeGreaterThan(4); for (const k of ['fx', 'far', 'owl', ...Object.keys(m.loops)]) expect(existsSync(DIR + k + '.mp3'), k).toBe(true);
   });

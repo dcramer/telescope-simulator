@@ -1,3 +1,4 @@
+import type { Noise } from '../world/things';
 import { clamp, lerp } from '../core/noise';
 
 export type Surface = 'grass' | 'stone' | 'wood' | 'concrete' | 'tile' | 'rug';
@@ -216,6 +217,24 @@ export class Sound {
   /** The hum of the shed's white tubes, with the plink of them catching as they come on. */
   tubeLight(on: boolean) { if (on === this.tube) return; this.tube = on; if (!this.c) return; if (on) for (const [at, gain] of [[0.1, 0.035], [0.32, 0.02], [0.45, 0.03]]) this.play('glass', { gain, at, rate: 1.9 * wobble(0.05), pos: TUBE }); this.settle(on ? 0.4 : 0.03); }
   door(open: boolean) { this.play(open ? 'door-open' : 'door-close', { gain: 0.3, rate: wobble(0.02) }); if (!open) this.play('thud-wood', { gain: 0.12, at: 0.22, cut: 600 }); }
+  /** Doors, drawers, taps and the rest of the house. */
+  thing(n: Noise, pos: Point) {
+    const p = (clip: string, gain: number, o: Play = {}) => this.play(clip, { gain, pos, rate: wobble(0.04), ...o });
+    if (n === 'cupboard') { p('latch', 0.05, { rate: 1.3 }); p('creak', 0.02, { rate: 1.6 }); } else if (n === 'cupboard-shut') p('thud-wood', 0.12, { at: 0.24, rate: 1.5 }); else if (n === 'drawer') { p('bar', 0.05, { cut: 2600, rate: 1.1 }); p('rattle', 0.035, { at: 0.12 }); } else if (n === 'drawer-shut') { p('bar', 0.04, { cut: 2600, rate: 1.25 }); p('thud-wood', 0.1, { at: 0.2, rate: 1.3 }); p('rattle', 0.04, { at: 0.2 }); }
+    else if (n === 'fridge') { p('cloth', 0.12, { rate: 0.7 }); p('glass', 0.03, { at: 0.12 }); } else if (n === 'fridge-shut') { p('thud-wood', 0.14, { at: 0.28, cut: 500 }); p('glass', 0.035, { at: 0.3 }); } else if (n === 'door') { p('latch', 0.1); p('creak', 0.05, { at: 0.1 }); } else if (n === 'doorshut') { p('creak', 0.03); p('door-close', 0.2, { at: 0.2 }); } else if (n === 'locked') { p('latch', 0.14); p('rattle', 0.12, { at: 0.12 }); p('latch', 0.1, { at: 0.32 }); }
+    else if (n === 'knob') { p('click', 0.1); p('click', 0.08, { at: 0.12 }); } else if (n === 'tap') p('grip', 0.08, { rate: 1.3 }); else if (n === 'lid') p('tap', 0.16, { at: 0.22, rate: 0.9 }); else if (n === 'toast') p('latch', 0.16, { rate: 0.85 }); else if (n === 'pop') { p('latch', 0.2, { rate: 1.15 }); p('metal-mid', 0.05, { at: 0.01, rate: 1.5 }); } else if (n === 'cloth') { p('cloth', 0.16); p('rattle', 0.05, { rate: 1.4 }); p('cloth', 0.1, { at: 0.4 }); } else if (n === 'blind') { p('cloth', 0.1, { rate: 1.3 }); p('bar', 0.05, { rate: 1.6 }); } else if (n === 'key') p('click', 0.1); else if (n === 'spin') p('bar', 0.03, { rate: 1.8 });
+    else if (n === 'flush') this.gush(pos, 520, 0.22, 5.5); else if (n === 'squeak') this.squeak(pos);
+  }
+  /** Running water: soft noise at the tap. `len` is for a flush, which rises and dies away. */
+  private gush(pos: Point, hz: number, vol: number, len = 0) {
+    const c = this.c; if (!c) return null; if (!this.white) { this.white = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.white.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const b = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createBiquadFilter(), g = c.createGain(), p = this.panner(pos, 1.2, 1), t = c.currentTime; b.buffer = this.white; b.loop = true; f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = 0.5; h.type = 'lowpass'; h.frequency.value = hz * 4; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.25); b.connect(f).connect(h).connect(g).connect(p); p.connect(this.sfx);
+    if (len) { g.gain.setTargetAtTime(0, t + len * 0.35, len * 0.2); f.frequency.setTargetAtTime(hz * 0.5, t + 0.4, len * 0.3); } b.start(); if (len) b.stop(t + len * 1.6); b.onended = () => p.disconnect(); return () => { g.gain.setTargetAtTime(0, c.currentTime, 0.08); b.stop(c.currentTime + 0.6); };
+  }
+  private white?: AudioBuffer; private flows = new Map<string, () => void>();
+  /** Keeps the sound of every open tap going. */
+  water(on: Map<string, Point>) { for (const [id, at] of on) if (!this.flows.has(id)) { const s = this.gush(at, id === 'tub' || id === 'tub2' ? 900 : 1900, 0.09); if (s) this.flows.set(id, s); } for (const [id, s] of this.flows) if (!on.has(id)) { s(); this.flows.delete(id); } }
+  private squeak(pos: Point) { const c = this.c; if (!c) return; const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), p = this.panner(pos, 1.2, 1), t = c.currentTime; o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.value = 2100; f.Q.value = 2.5; for (const [a, v] of [[0, 620], [0.05, 1180], [0.13, 980], [0.2, 700], [0.24, 900], [0.34, 560]]) o.frequency[a ? 'linearRampToValueAtTime' : 'setValueAtTime'](v, t + a); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.02); g.gain.linearRampToValueAtTime(0.02, t + 0.17); g.gain.linearRampToValueAtTime(0.06, t + 0.22); g.gain.linearRampToValueAtTime(0, t + 0.36); o.connect(f).connect(g).connect(p); p.connect(this.sfx); o.start(t); o.stop(t + 0.4); o.onended = () => p.disconnect(); }
   page() { this.play('page', { gain: 0.15, rate: wobble(0.05) }); }
   scribble() { this.play('scribble', { gain: 0.1, rate: wobble(0.05) }); }
   logged() { this.play('sign', { gain: 0.12 }); this.play('book', { gain: 0.13, at: 1.75 }); }

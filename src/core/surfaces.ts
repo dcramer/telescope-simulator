@@ -14,6 +14,17 @@ export interface Surface { map: THREE.Texture; normalMap: THREE.Texture; roughne
 let aniso = 8;
 export const setAnisotropy = (n: number) => { aniso = n; };
 
+const waiting: Promise<unknown>[] = [];
+/** Settles once every picture asked for so far has arrived. */
+export const picturesReady = () => Promise.all(waiting);
+/** One picture file from public/, repeating. */
+export function picture(file: string, srgb = true, rep = 1) {
+  const t = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  waiting.push(new THREE.ImageLoader().loadAsync(import.meta.env.BASE_URL + file).then((i) => { t.image = i; t.needsUpdate = true; }, () => 0)); return t;
+}
+/** A scanned material. `rep` is how many times it repeats across one tile of the shape's own mapping. */
+export const scanned = (name: string, rep = 1): Surface => ({ map: picture(`data/surf/${name}.webp`, true, rep), normalMap: picture(`data/surf/${name}-n.webp`, false, rep), roughnessMap: picture(`data/surf/${name}-r.webp`, false, rep) });
+
 function tex(data: Uint8Array, size: number, srgb: boolean) {
   const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;

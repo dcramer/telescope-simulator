@@ -26,6 +26,10 @@ export interface Reach { side: 1 | -1; hand: THREE.Vector3; quat: THREE.Quaterni
  * and step when you move, and the arms follow the hands. The model comes from tools/build-body.py.
  */
 export class Body {
+  private heads: [THREE.Mesh, THREE.Material][] = []; private ghost: THREE.Material[] = [];
+  /** Turns your head on for a mirror, and off again for your own eyes. */
+  seen(on: boolean) { this.whole.value = on ? 1 : 0; this.heads.forEach(([m, face], i) => { this.ghost[i] ??= m.material as THREE.Material; m.material = on ? face : this.ghost[i]; }); }
+  private whole = { value: 0 };
   group = new THREE.Group(); lean = V(); private bones: Record<string, THREE.Bone> = {}; private rest: Record<string, THREE.Quaternion> = {}; private own: Record<string, THREE.Quaternion> = {}; private at: Record<string, THREE.Vector3> = {}; private ahead: Record<string, THREE.Vector3> = {};
   private feet = [-1, 1].map((s) => ({ s, p: V(), from: V(), to: V(), yaw: 0, y0: 0, y1: 0, t: 1 })); private yaw = 0; private placed = false; private last = V(); private speed = V(); private twist = { L: 0, R: 0 };
   static async load(url: string) { return new Body((await new GLTFLoader().loadAsync(url)).scene); }
@@ -34,9 +38,9 @@ export class Body {
     model.traverse((o) => { const b = o as THREE.Bone; if (b.isBone) { const n = b.name.replace(/^Bip01[ _]/, '').replace(/[ _]/g, ''); this.bones[n] = b; this.own[n] = b.quaternion.clone(); this.at[n] = b.position.clone(); this.rest[n] = b.getWorldQuaternion(Q()); this.ahead[n] = Z.clone().applyQuaternion(this.rest[n].clone().invert()); } });
     model.traverse((o) => { const s = o as THREE.Mesh; if (!s.isMesh) return; s.frustumCulled = false; s.castShadow = true; const head = s.name.startsWith('head');
       // your head only casts a shadow: you look out from inside it
-      if (head) { s.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); return; }
-      s.receiveShadow = true; const mat = s.material as THREE.MeshStandardMaterial; mat.onBeforeCompile = (sh) => { traced(sh); // the hood behind your neck would fill the view when you look down, so it only shows in your shadow
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTall = position.y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTall;').replace('#include <clipping_planes_fragment>', 'if (vTall > 1.455) discard;\n#include <clipping_planes_fragment>'); }; mat.side = THREE.DoubleSide; mat.metalness = 0; mat.roughness = 0.82; if (mat.map) mat.map.anisotropy = 8; if (mat.normalMap) mat.normalMap.anisotropy = 8; });
+      if (head) { const f = s.material as THREE.MeshStandardMaterial; f.metalness = 0; if (f.name.startsWith('hair')) { f.transparent = false; f.alphaTest = 0.5; f.color.set(0x3a2f28); f.side = THREE.DoubleSide; } this.heads.push([s, f]); s.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); return; }
+      s.receiveShadow = true; const mat = s.material as THREE.MeshStandardMaterial; mat.onBeforeCompile = (sh) => { traced(sh); sh.uniforms.uWhole = this.whole; // the hood behind your neck would fill the view when you look down, so it only shows in your shadow
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTall = position.y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTall; uniform float uWhole;').replace('#include <clipping_planes_fragment>', 'if (vTall > 1.455 && uWhole < 0.5) discard;\n#include <clipping_planes_fragment>'); }; mat.side = THREE.DoubleSide; mat.metalness = 0; mat.roughness = 0.82; if (mat.map) mat.map.anisotropy = 8; if (mat.normalMap) mat.normalMap.anisotropy = 8; });
     this.group.add(model); this.group.scale.setScalar(SIZE);
   }
   /** Where something worn on the left forearm hangs: the wrist at the origin, the back of the arm up, the elbow along +Z. */

@@ -473,55 +473,190 @@ export class Game {
   private carry(id: string, dt: number) {
     if (this.fitting?.id === id) { const F = this.fitting, m = this.models[id].group.matrixWorld; for (const s of ['left', 'right']) { const h = F.rel[s]; if (h) { const p = V(), q = new THREE.Quaternion(); m.clone().multiply(h.m).decompose(p, q, V()); this.grips[s] = { p, q, pose: h.pose }; } } if (F.stop && (this.leftHand === id || !this.leftHand)) this.stopGrip(F.stop); return; }
     const g = this.models[id].group, k = PART[id].kind, two = twoHanded(id), side = this.leftHand === id && !two ? -1 : 1, level = two || id === 'compass', yq = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), this.yaw), q = level ? yq : this.cam.quaternion.clone(), B = this.box(id), size = B.getSize(V()), most = Math.max(size.x, size.y, size.z);
-    const turn = id === 'flashlight' ? 0 : k === 'scope' ? 1.2 : k === 'weight' ? 0.4 : k === 'eyepiece' || k === 'barlow' ? 0.3 : k === 'base' || k === 'head' ? 0 : 0.35, tq = q.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(id === 'compass' ? 0.62 : k === 'mask' ? 0.2 : k === 'eyepiece' ? 0.3 : k === 'filter' ? 1.1 : id === 'flashlight' ? 0.03 : 0.05, turn * side, 0, 'YXZ')));
+    const turn = id === 'flashlight' ? 0 : k === 'scope' ? 1.2 : k === 'weight' ? 0.4 : k === 'eyepiece' || k === 'barlow' ? 0.3 : k === 'base' || k === 'head' ? 0 : 0.35, tq = q.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(id === 'compass' ? 0.62 : k === 'mask' ? 0.2 : k === 'eyepiece' ? 0.3 : k === 'filter' ? 1.1 : id === 'flashlight' ? 0.03 : k === 'base' ? 0 : 0.05, turn * side, 0, 'YXZ')));
     // the part's own box, turned the way you hold it
     const R = new THREE.Matrix4().makeRotationFromQuaternion(q.clone().invert().multiply(tq)), H = B.clone().applyMatrix4(R), c = H.getCenter(V()), h = H.getSize(V()).multiplyScalar(0.5);
-    const at = k === 'base' ? V(0.02, id === 'dobBase' ? -0.6 : -0.72, id === 'dobBase' ? -0.92 : -0.98) : k === 'weight' ? V(two ? 0.02 : side * 0.2, -0.36, -0.5) : two ? V(0.03, k === 'head' ? -0.4 : -0.3 - h.y * 0.35, -0.6 - h.z * 0.75) : id === 'compass' ? V(side * 0.09, -0.19, -0.4) : id === 'flashlight' ? V(side * 0.19, -0.17, -0.42) : most < 0.2 ? V(side * 0.15, -0.135, -0.42) : V(side * 0.24, -0.25, -0.52 - h.z * 0.4), aim = level && !two ? this.cam.quaternion : q;
-    const w = at.applyQuaternion(aim).add(this.cam.position); w.y += Math.sin(this.bob * Math.PI * 2) * 0.006 * Math.min(1, this.vel.length()); const want = w.sub(c.clone().applyQuaternion(q)), hp = (this.heldPos[id] ??= want.clone()); hp.lerp(want, 1 - Math.exp(-dt * 22)); if (hp.distanceTo(want) > 2) hp.copy(want);
-    g.position.copy(hp); g.quaternion.slerp(tq, 1 - Math.exp(-dt * 16)); g.scale.setScalar(1); g.updateMatrixWorld(true); if (id === 'compass') this.models[id].extra.dial.rotation.y = -SITE.magnetic * DEG - this.yaw - turn * side + Math.sin(this.time * 1.7) * 0.012 * (1 + this.vel.length());
+    const at = k === 'base' ? V(0.02, id === 'dobBase' ? -0.6 : -0.61, id === 'dobBase' ? -0.92 : -0.71) : k === 'weight' ? V(two ? 0.02 : side * 0.19, two ? -0.285 : -0.198, two ? -0.51 : -0.475) : k === 'scope' && two ? V(0.03, -0.29, -0.47 - h.z * 0.6) : two ? V(0.03, k === 'head' ? -0.4 : -0.3 - h.y * 0.35, -0.6 - h.z * 0.75) : id === 'compass' ? V(side * 0.09, -0.19, -0.4) : id === 'flashlight' ? V(side * 0.19, -0.17, -0.42) : most < 0.2 ? V(side * 0.15, -0.135, -0.42) : V(side * 0.24, -0.25, -0.52 - h.z * 0.4), aim = level && !two ? this.cam.quaternion : q;
+    // Leave space between the two hands when checking the time with a part in the right.
+    if (side === 1 && !two && this.watchT > 0) at.x += 0.092;
+    const w = at.applyQuaternion(aim).add(this.cam.position); w.y += Math.sin(this.bob * Math.PI * 2) * 0.006 * Math.min(1, this.vel.length()); const want = w.sub(c.clone().applyQuaternion(q)), hp = (this.heldPos[id] ??= want.clone()); const hand = side > 0 ? this.arms.right : this.arms.left;
+    const lift = Math.max(hand.lifting(id), smooth((hp.distanceTo(this.cam.position) - 0.85) / 0.6));
+    hp.lerp(want, 1 - Math.exp(-dt * lift * 19));
+    if (hp.distanceTo(want) > 2) hp.copy(want);
+    g.position.copy(hp); g.quaternion.slerp(tq, 1 - Math.exp(-dt * lift * 16)); g.scale.setScalar(1); g.updateMatrixWorld(true); if (id === 'compass') this.models[id].extra.dial.rotation.y = -SITE.magnetic * DEG - this.yaw - turn * side + Math.sin(this.time * 1.7) * 0.012 * (1 + this.vel.length());
     const mid = c.clone().applyQuaternion(q).add(hp), put = (s: number, local: THREE.Vector3, e: THREE.Euler, palm: THREE.Vector3, pose: Pose) => { const hq = q.clone().multiply(new THREE.Quaternion().setFromEuler(e)); this.grips[s > 0 ? 'right' : 'left'] = { p: mid.clone().add(local.applyQuaternion(q)).sub(palm.applyQuaternion(hq)), q: hq, pose }; };
-    if (two && k === 'weight') for (const s of [-1, 1]) put(s, V(s * h.x * 0.88, -h.y * 0.8, h.z * 0.2), new THREE.Euler(0.5, s * 0.35, -s * 2.45, 'YXZ'), V(0, -0.028, -0.1), 'flat'); else if (two) for (const s of [-1, 1]) { if (k === 'base' && id !== 'dobBase') put(s, V(s * 0.13, h.y - 0.13, 0.02), new THREE.Euler(0.25, s * 0.3, -s * 1.5, 'YXZ'), V(0, -0.045, -0.08), 'grip'); else put(s, V(s * Math.min(h.x * 0.8, 0.27), -h.y * 0.5, Math.min(h.z * 0.4, 0.1)), new THREE.Euler(0.35, s * 0.25, -s * 2.3, 'YXZ'), V(0, -0.02, -0.075), 'flat'); }
-    else if (k === 'weight') put(side, V(0, -h.y * 0.5, h.z * 0.7), new THREE.Euler(0.35, side * 0.15, -side * 2.6, 'YXZ'), V(0, -0.018, -0.075), 'clamp'); else if (id === 'compass') put(side, V(0, -0.012, 0.015), new THREE.Euler(0.62, side * 0.2, Math.PI, 'YXZ'), V(0, -0.016, -0.075), 'flat'); else if (id === 'flashlight') put(side, V(0, 0, 0.01), new THREE.Euler(0.12, side * 0.12, -side * 0.75, 'YXZ'), V(-side * 0.004, -0.032, -0.09), 'pinch');
+    // Attach the contact point and hand axes to the moving part, including during pickup.
+    const grip = (s: number, at: THREE.Vector3, rot: THREE.Euler, palm: THREE.Vector3, pose: Pose) => {
+      const hand = g.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(rot));
+      this.grips[s > 0 ? 'right' : 'left'] = { p: at.applyMatrix4(g.matrixWorld).sub(palm.applyQuaternion(hand)), q: hand, pose };
+    };
+    if (k === 'eyepiece' || k === 'barlow') {
+      const eye = EYEPIECES[id as EyepieceId], radius = eye?.r ?? 0.02;
+      grip(side, V(0, eye ? eye.h * 0.45 : c.y, 0), new THREE.Euler(0, side * 0.43, -side * Math.PI / 2, 'YXZ'),
+        V(0, -radius - 0.01, -0.081), radius > 0.024 ? 'wide' : 'barrel');
+    } else if (k === 'weight') {
+      const half = two ? 0.035 : 0.025;
+      for (const s of two ? [-1, 1] : [side]) grip(s, V(two ? s * 0.058 : 0, -half, 0), new THREE.Euler(0, s * 0.14, -s * (two ? 2.95 : 3.12), 'YXZ'), V(0, -0.017, -0.08), 'support');
+    } else if (two && k === 'base' && id !== 'dobBase') {
+      const heavy = id === 'heavyTripod', r = heavy ? 0.19 : 0.15;
+      for (const s of [-1, 1]) grip(s, V(s * r * 0.866, heavy ? 0.625 : 0.67, r / 2),
+        new THREE.Euler(0.29, s * 0.55, -s * 1.06, 'YXZ'), V(0, heavy ? -0.047 : -0.04, -0.085), 'grip');
+    } else if (two && k === 'scope') {
+      const tube = SCOPES[id as ScopeId];
+      for (const s of [-1, 1]) grip(s, V(-tube.r * 0.65, (this.models[id].extra.front?.position.y ?? c.y) - tube.r * 0.76, s * Math.min(tube.len * 0.36, 0.23)),
+        new THREE.Euler(0.61, -1.35 + s * 0.2, -s * 3.05, 'YXZ'), V(0, -0.015, -0.081), 'support');
+    } else if (two) for (const s of [-1, 1]) put(s, V(s * Math.min(h.x * 0.8, 0.27), -h.y * 0.5, Math.min(h.z * 0.4, 0.1)), new THREE.Euler(0.35, s * 0.25, -s * 2.3, 'YXZ'), V(0, -0.02, -0.075), 'flat');
+    else if (id === 'compass') put(side, V(0, -0.012, 0.015), new THREE.Euler(0.62, side * 0.2, Math.PI, 'YXZ'), V(0, -0.016, -0.075), 'flat'); else if (id === 'flashlight') grip(side, V(0, 0, 0.008), new THREE.Euler(0, side * 1.38, -side * 2.93, 'YXZ'), V(0, -0.027, -0.08), 'barrel');
     else if (most < 0.2 && h.x < 0.04) put(side, V(0, 0, 0), new THREE.Euler(0.3, side * 0.35, -side * 1.4, 'YXZ'), V(0, -(0.012 + h.x), -0.084), h.x < 0.022 ? 'pinch' : 'grip'); else put(side, V(0, -h.y * 0.92, Math.min(h.z * 0.4, 0.08)), new THREE.Euler(0.3, side * 0.2, -side * 2.75, 'YXZ'), V(0, -0.016, -0.07), 'flat');
   }
   /** Puts your body under your head and your arms on your shoulders. */
   private join(dt: number) {
     const B = this.body, A = this.arms, m = this.mode, on = !this.optical && m !== 'title' && !(m === 'chair' && this.chairAt.lie); B.group.visible = on; if (!on) return; const c = this.cam, rx = V(1, 0, 0).applyQuaternion(c.quaternion), yaw = Math.atan2(-rx.z, rx.x), f = V(0, 0, -1).applyQuaternion(c.quaternion);
     B.update(dt, c.position, yaw, Math.asin(clamp(f.y, -1, 1)), this.yard.ground(this.pos.x, this.pos.z), m === 'chair' ? this.chairAt.seat : 0); const need = V(); c.updateMatrixWorld();
-    // looking ahead, empty hands are held up where you can see them. Looking down, they hang and swing as they really would
-    const held = 1 - smooth((-this.pitch - 0.85) / 0.35); for (const a of [A.left, A.right]) { const hand = a.pos.clone().applyQuaternion(c.quaternion).add(c.position), task = Math.max(a.busy, held * (1 - a.off)), over = B.arm({ side: a.side, hand, quat: c.quaternion.clone().multiply(a.quat), task, fingers: a.fingers, wrist: a.wrist, out: a.out }, a.busy); if (over > 0.01 && a.busy > 0.5) need.add(hand.sub(c.position).setY(0).normalize().multiplyScalar(over)); } // reach further by leaning
-    if (need.length() > 0.3) need.setLength(0.3); need.y *= 0.5; B.lean.lerp(need.add(B.lean), 1 - Math.exp(-dt * 8)); if (!need.lengthSq() || B.lean.length() > 0.32) B.lean.multiplyScalar(Math.exp(-dt * 6));
+    // Blend a little recorded swing back in when looking down at your feet.
+    const held = 1 - 0.14 * smooth((-this.pitch - 0.78) / 0.65);
+    for (const a of [A.left, A.right]) { const hand = a.pos.clone().applyQuaternion(c.quaternion).add(c.position), task = Math.max(a.busy, held * (1 - a.off)), over = B.arm({ side: a.side, hand, quat: c.quaternion.clone().multiply(a.quat), task, fingers: a.fingers, wrist: a.wrist, out: a.out }, a.busy); if (over > 0.01 && a.busy > 0.5) need.add(hand.sub(c.position).setY(0).normalize().multiplyScalar(over)); } // reach further by leaning
+    B.lean.lerp(need.clampLength(0, 0.135), 1 - Math.exp(-dt * 8));
   }
   /** Your left hand takes the stop off the end of the bar, and puts it back. */
   private stopGrip(s: THREE.Object3D) { s.updateWorldMatrix(true, false); const p = R_at(s), q = this.cam.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, -0.5, 1.2, 'YXZ'))); this.grips.left = { p: p.sub(V(0.012, -0.045, -0.115).applyQuaternion(q)), q, pose: 'pinch' }; }
   /** Moves your arms to whatever they are doing: carrying, reaching, reading the watch, or nothing. */
-  private yaw0 = 0; private pitch0 = 0; private armGo = 0; private lag = new THREE.Vector2();
+  private yaw0 = 0; private pitch0 = 0; private armGo = 0; private armHeight = 1.58; private armDip = 0; private lag = new THREE.Vector2();
   private lead = new Lead();
   /** The controller's cable: loose while you carry it, and running to the socket once it is plugged in. */
   private plugLead() {
     const R = this.rig, L = this.lead.mesh, M = this.pad.model, on = R.controller && !!R.head; M.tail.visible = !on; L.visible = on; if (!on) return; const az = this.models[R.head].extra.az as THREE.Object3D, z = R.head === 'heavyEq' ? 1.42 : 1; if (this.mode !== 'pad') this.pad.hang(az); if (L.parent !== this.scene) this.scene.add(L);
     M.group.updateWorldMatrix(true, false); const q = new THREE.Quaternion(), a = V(0, 0, 0.084).applyMatrix4(M.group.matrixWorld), da = V(0, 0, 1).applyQuaternion(M.group.getWorldQuaternion(q)), b = V(PORT.x * z, PORT.y * z, (PORT.z + 0.002) * z).applyMatrix4(az.matrixWorld), db = V(0, 0, 1).applyQuaternion(az.getWorldQuaternion(q)); this.lead.set(a, da, b, db);
   }
+  private padFinger = V(0.018, 0.033, 0.015);
+  private knobAngle = 0;
   private minute = 0; private hands(dt: number) {
-    const A = this.arms, inv = this.cam.quaternion.clone().invert(), local = (p: THREE.Vector3) => p.clone().sub(this.cam.position).applyQuaternion(inv), aiming = this.mode === 'aim', show = ['walk', 'pad', 'grab', 'aim', 'tilt', 'balance'].includes(this.mode); A.heading(aiming ? this.rig.polarAz : this.yaw); if (!show) { A.left.aim('off', dt); A.right.aim('off', dt); } const P = this.pad.model.group, G = this.grips;
+    const A = this.arms, inv = this.cam.quaternion.clone().invert(), local = (p: THREE.Vector3) => p.clone().sub(this.cam.position).applyQuaternion(inv), aiming = this.mode === 'aim', show = ['walk', 'pad', 'grab', 'aim', 'tilt', 'balance', 'level'].includes(this.mode); A.heading(aiming ? this.rig.polarAz : this.yaw); const P = this.pad.model.group, G = this.grips;
     this.plugLead(); this.pad.draw(); const mn = Math.floor(this.sky.eph.ms / 60000); if (mn !== this.minute) { this.minute = mn; { const [h, q] = localTime(this.sky.eph.ms).split(':').map(Number); this.yard.house.things.setClock(h + q / 60); this.countdown(); } A.time(localTime(this.sky.eph.ms), localDate(this.sky.eph.ms).split(' ').slice(0, 2).map((x, i) => i ? x.slice(0, 3) : x).join(' ')); } if (this.watchT > 0) this.watchT -= dt; if (this.reach && (this.reach.t -= dt) <= 0) this.reach = null;
+    const carryHand = (side: 1 | -1) => {
+      const arm = side > 0 ? A.right : A.left, id = side > 0 ? this.rightHand : this.leftHand;
+      const grip = side > 0 ? G.right : G.left;
+      const stop = side < 0 && this.fitting?.stop && (!id || id === this.fitting.id);
+      if ((!id && !stop) || !grip) return false;
+      arm.aim(stop ? 'stop' : id, dt, local(grip.p), inv.clone().multiply(grip.q), grip.pose);
+      return true;
+    };
+    const lower = (side: 1 | -1) => { if (!carryHand(side)) (side > 0 ? A.right : A.left).aim('off', dt); };
+    if (!show && !(this.mode === 'chair' && this.watchT > 0)) { lower(-1); lower(1); return; }
     if (this.mode === 'pad') {
+      const up = this.keys.has('KeyW') || this.keys.has('ArrowUp'), down = this.keys.has('KeyS') || this.keys.has('ArrowDown');
+      const enter = this.keys.has('KeyE') || this.keys.has('Enter');
+      this.padFinger.lerp(up || down || enter ? V(0, 0.022, enter ? -0.028 : up ? -0.012 : 0.022) : V(0.018, 0.033, 0.015), 1 - Math.exp(-dt * 26));
       if (P.parent !== this.cam) this.cam.attach(P); const k = 1 - Math.exp(-dt * 9), tq = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.12, 0, 0)); P.position.lerp(V(0, -0.045, -0.27), k); P.quaternion.slerp(tq, k);
-      const lq = P.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.5, Math.PI))), rq = P.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0.55, 0.1))); A.left.aim('pad', dt, P.position.clone().add(V(0, -0.02, 0.035).applyQuaternion(P.quaternion)).sub(V(0, -0.016, -0.06).applyQuaternion(lq)), lq, 'flat'); A.right.aim('pad', dt, P.position.clone().add(V(0.006, 0.022, 0.012).applyQuaternion(P.quaternion)).sub(V(-0.031, 0, -0.172).applyQuaternion(rq)), rq, 'point'); return;
+      const support = this.leftHand ? 1 : -1;
+      for (const side of [-1, 1] as const) {
+        if (carryHand(side)) continue;
+        const holding = side === support;
+        const rotation = holding ? new THREE.Euler(0, side * 0.5, Math.PI) : new THREE.Euler(-0.5, 0.55, 0.1);
+        const q = P.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(rotation));
+        const at = holding ? V(0, -0.02, 0.035) : this.padFinger.clone();
+        const palm = holding ? V(0, -0.016, -0.06) : V(-0.021, -0.014, -0.157);
+        const p = P.position.clone().add(at.applyQuaternion(P.quaternion)).sub(palm.applyQuaternion(q));
+        (side > 0 ? A.right : A.left).aim('pad', dt, p, q, holding ? 'flat' : 'point');
+      }
+      return;
     }
     // empty hands stay in view: they swing as you walk, and lag a little as you turn
     { const v = Math.min(1.6, Math.hypot(this.vel.x, this.vel.z) / 2.1), go = this.mode === 'walk' ? v : 0, e = 1 - Math.exp(-dt * 9), turn = clamp((this.yaw - this.yaw0) / Math.max(dt, 0.004), -4, 4), tilt = clamp((this.pitch - this.pitch0) / Math.max(dt, 0.004), -4, 4); this.yaw0 = this.yaw; this.pitch0 = this.pitch; this.armGo += (go - this.armGo) * e; this.lag.x += (turn - this.lag.x) * e; this.lag.y += (tilt - this.lag.y) * e; }
-    const rest = (arm: typeof A.left, s: 1 | -1) => { const w = this.bob * Math.PI, g = this.armGo, T = this.time; arm.aim('rest', dt, V(s * (0.225 - 0.012 * g) + this.lag.x * 0.01, -0.262 + 0.01 * g * Math.cos(w * 2) + 0.002 * Math.sin(T * 1.4 + s) - this.lag.y * 0.008 - 0.4 * Math.max(0, this.pitch - 0.05), -0.4 - s * 0.045 * g * Math.sin(w)), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.16 + s * 0.08 * g * Math.sin(w), s * 0.16 + this.lag.x * 0.03, -s * 1.05, 'YXZ')), 'loose', 0.32); };
-    const touch = (s: 1 | -1, w: THREE.Vector3, pose: Pose, roll: number, palm: THREE.Vector3, tight = 0) => { const p = local(w), from = V(s * 0.2, -0.36, 0.05), hq = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), p.clone().sub(from).normalize()).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -s * roll))); (s > 0 ? A.right : A.left).aim(this.mode, dt, p.sub(palm.applyQuaternion(hq)), hq, pose, 0.3, tight); }, Rg = this.rig;
+    const dh = clamp(this.eyeH - this.armHeight, -0.06, 0.06);
+    this.armHeight = this.eyeH;
+    this.armDip += (clamp(-dh / Math.max(dt, 0.004), -2, 2) * 0.016 - this.armDip) * (1 - Math.exp(-dt * 12));
+    const rest = (arm: typeof A.left, s: 1 | -1) => {
+      const g = this.armGo, run = smooth((g - 1) / 0.55), low = smooth((1.5 - this.eyeH) / 0.6);
+      const phase = this.bob * Math.PI, swing = s * Math.sin(phase), lift = g * (0.009 * Math.cos(phase * 2 - 0.6) + swing * 0.012);
+      const breath = Math.sin(this.time * 1.65 + s * 0.55), forward = clamp(this.pitch - 0.25, 0, 0.2);
+      const x = s * (0.279 - 0.043 * run - 0.018 * g * swing) - 0.016 + this.lag.x * 0.012;
+      const y = -0.163 + 0.01 * s + 0.003 * breath + lift + this.armDip - this.lag.y * 0.009 + 0.017 * low + 0.008 * run;
+      const z = -0.37 + 0.015 * s - 0.024 * g * swing + 0.004 * breath;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.193 + 0.034 * s + 0.11 * g * swing + 0.17 * run, s * (0.315 + 0.055 * s + 0.31 * run) + 0.03 * this.lag.x, -s * (0.48 + 0.06 * s + 0.08 * run + 0.07 * swing * g), 'YXZ'));
+      arm.aim('rest', dt, V(x, y - 0.23 * forward, z), q, 'loose', 0.32, 0.93 * run + 0.027 * g * (1 + swing));
+    };
+    if (aiming || this.mode === 'tilt' || this.mode === 'level') {
+      const input = this.axis2();
+      this.knobAngle += dt * 6 * (aiming ? input.x : this.mode === 'level' ? input.x || input.y : input.y);
+    } else this.knobAngle = 0;
+    const Rg = this.rig;
+    const touch = (s: 1 | -1, w: THREE.Vector3, pose: Pose, roll: number, palm: THREE.Vector3) => {
+      const p = local(w), from = V(s * 0.2, -0.36, 0.05);
+      const hq = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), p.clone().sub(from).normalize());
+      hq.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -s * roll + 0.36 * Math.sin(this.knobAngle))));
+      const key = this.mode === 'balance' ? 'balance' + this.slideSel : this.mode;
+      (s > 0 ? A.right : A.left).aim(key, dt, p.sub(palm.applyQuaternion(hq)), hq, pose, 0.3);
+    };
+    if (this.mode === 'level') {
+      // The leg locks sit 56% of the way down each sloping tube (buildTripod).
+      const base = this.models[Rg.base], heavy = Rg.base === 'heavyTripod', input = this.axis2();
+      for (const side of [-1, 1] as const) {
+        if (carryHand(side)) continue;
+        const arm = side > 0 ? A.right : A.left;
+        if (!base || !input.lengthSq() || (input.x && Math.sign(input.x) !== side)) { arm.aim('off', dt); continue; }
+        const radial = V(side * Math.sqrt(0.75), 0, 0.5);
+        const top = radial.clone().multiplyScalar((heavy ? 0.13 : 0.1) * 0.86).setY(heavy ? 0.735 : 0.775);
+        const d = radial.multiplyScalar(heavy ? 0.62 : 0.54).setY(0.03).sub(top);
+        const out = V(0, 0, 1).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()));
+        const lock = top.addScaledVector(d, 0.56).addScaledVector(out, heavy ? 0.068 : 0.0595);
+        touch(side, lock.applyMatrix4(base.group.matrixWorld), 'knob', 1.05, V(-side * 0.015, -0.033, -0.106));
+      }
+      return;
+    }
     if (this.mode === 'grab' && Rg.scope && !this.carried.length) { const b = this.box(Rg.scope), m = this.models[Rg.scope].group.matrixWorld, r = SCOPES[Rg.scope].aperture / 2000 + 0.02, y = this.tubeAxis(); for (const s of [-1, 1] as const) touch(s, V(s * r, y, b.max.z * 0.62).applyMatrix4(m), 'flat', 1.35, V(0, -0.022, -0.09)); return; }
-    if (this.mode === 'balance' && Rg.nodes) { const id = this.slideSel, tube = id === Rg.scope, g = this.models[id]?.group; if (g && Rg.parts().includes(id)) { const c = tube ? V(0, this.tubeAxis(), 0.05).applyMatrix4(g.matrixWorld) : R_at(g), up = tube ? SCOPES[Rg.scope as ScopeId].aperture / 2000 + 0.015 : PART[id].mass > 6 ? 0.088 : 0.062; touch(1, c.add(V(0, up, 0)).add(V(this.cam.position.x - c.x, 0, this.cam.position.z - c.z).normalize().multiplyScalar(up * 0.35)), 'clamp', 0.15, V(0, -0.02, -0.1)); } else rest(A.right, 1); rest(A.left, -1); return; }
-    if (this.mode === 'tilt' && Rg.nodes) { const z = Rg.head === 'heavyEq' ? 1.42 : 1; touch(1, V(0.02 * z, 0.057 * z, -0.106 * z).applyMatrix4(this.models[Rg.head].extra.az.matrixWorld), 'knob', 0.9, V(-0.02, -0.04, -0.13)); A.left.aim('off', dt); return; }
-    if (aiming && Rg.nodes) { const z = Rg.head === 'heavyEq' ? 1.42 : 1; touch(1, V(0.05 * z, 0.13 * z, 0.05 * z).applyMatrix4(this.models[Rg.head].extra.az.matrixWorld), 'flat', 1.1, V(0, -0.022, -0.09)); }
-    const free = this.rightHand ? (this.leftHand ? 0 : -1) : 1; let used = 0; if (aiming) used = 1;
-    if (this.laser && this.pen.visible && free) { const lp = local(this.pen.position), lq = inv.clone().multiply(this.pen.quaternion), hq = lq.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, free * 0.1, -free * 0.8, 'YXZ'))); (free > 0 ? A.right : A.left).aim('laser', dt, lp.add(V(0, 0, 0.012).applyQuaternion(lq)).sub(V(-free * 0.004, -0.026, -0.094).applyQuaternion(hq)), hq, 'pinch'); used = free; }
-    if (this.reach && free && !used) { const p = local(this.reach.p), l = p.length(); if (l > 0.62) p.multiplyScalar(0.62 / l); const hq = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), p.clone().sub(V(free * 0.22, -0.34, 0)).normalize()).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.reach.pose === 'flat' ? 0.7 : 0, 0, 0))); (free > 0 ? A.right : A.left).aim('reach', dt, p.sub(V(-free * 0.031, 0, -0.17).applyQuaternion(hq)), hq, this.reach.pose, 0.17); used = free; }
-    if (used <= 0) { if (this.rightHand && G.right) A.right.aim(this.rightHand, dt, local(G.right.p), inv.clone().multiply(G.right.q), G.right.pose); else rest(A.right, 1); }
-    if (used >= 0) { if (this.leftHand && G.left) A.left.aim(this.leftHand, dt, local(G.left.p), inv.clone().multiply(G.left.q), G.left.pose); else if (aiming) A.left.aim('aim', dt, V(-0.095, -0.082, -0.235), new THREE.Quaternion().setFromEuler(new THREE.Euler(1.2, 0, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2 + 0.12, 0))), 'loose', 0.4); else if (this.watchT > 0) A.left.aim('watch', dt, V(0.03, -0.04, -0.285), new THREE.Quaternion().setFromEuler(new THREE.Euler(1.25, 0, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2 + 0.12, 0))), 'flat', 0.34, 0, 0.12); else rest(A.left, -1); }
+    const free = this.rightHand ? (this.leftHand ? 0 : -1) : 1;
+    if (this.mode === 'balance' && Rg.nodes) {
+      const id = this.slideSel, tube = id === Rg.scope, g = this.models[id]?.group;
+      const side = this.carried.length ? free : tube ? 1 : -1;
+      if (g && side && Rg.parts().includes(id)) {
+        const centre = tube ? V(0, this.tubeAxis(), 0.05).applyMatrix4(g.matrixWorld) : R_at(g);
+        const radius = tube ? SCOPES[Rg.scope as ScopeId].r : PART[id].mass > 6 ? 0.088 : 0.062;
+        const near = this.cam.position.clone().sub(centre).setY(0).normalize();
+        const contact = centre.addScaledVector(near, radius * 0.72).add(V(0, radius * 0.71, 0));
+        touch(side, contact, 'clamp', 0.38, V(0, -0.02, -0.094));
+        lower(side === 1 ? -1 : 1);
+      } else { lower(1); lower(-1); }
+      return;
+    }
+    let used = 0;
+    if ((this.mode === 'tilt' || aiming) && Rg.nodes && free) {
+      const z = Rg.head === 'heavyEq' ? 1.42 : 1, az = this.models[Rg.head].extra.az.matrixWorld;
+      const bolt = aiming ? V(free * 0.088, 0.045, -0.066) : V(0.004, 0.054, -0.106);
+      const pinch = aiming ? V(-free * 0.012, -0.035, -0.108) : V(-free * 0.018, -0.033, -0.102);
+      touch(free, bolt.multiplyScalar(z).applyMatrix4(az), 'knob', aiming ? 1.18 : 0.73, pinch);
+      if (!aiming) { lower(free === 1 ? -1 : 1); return; }
+      used = free;
+    }
+    if (this.laser && this.pen.visible && free && !used) { const lp = local(this.pen.position), lq = inv.clone().multiply(this.pen.quaternion), hq = lq.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.1, free * 0.1, -free * 0.8, 'YXZ'))); (free > 0 ? A.right : A.left).aim('laser', dt, lp.add(V(0, 0, 0.012).applyQuaternion(lq)).sub(V(-free * 0.004, -0.026, -0.094).applyQuaternion(hq)), hq, 'pinch'); used = free; }
+    if (this.reach && free && !used) {
+      const push = this.reach.pose === 'flat', p = local(this.reach.p);
+      const house = this.yard.house;
+      if (push && this.reach.p.distanceTo(house.doorPos) < 0.06) {
+        // Follow the moving edge of the door on the free hand's side.
+        const right = V(1, 0, 0).applyQuaternion(this.cam.quaternion);
+        const leaf = house.doorLines[right.x * free > 0 ? 1 : 0];
+        const edge = V(lerp(leaf.x0, leaf.x1, 0.86), house.doorPos.y + 0.1, lerp(leaf.z0, leaf.z1, 0.86));
+        p.lerp(local(edge), smooth((0.42 - this.reach.t) / 0.23));
+      }
+      p.clampLength(0, 0.68);
+      const hq = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), p.clone().sub(V(free * 0.22, -0.34, 0)).normalize());
+      if (push) hq.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.88, 0, 0)));
+      const palm = push ? V(0, -0.018, -0.08) : V(-free * 0.021, -0.014, -0.157);
+      (free > 0 ? A.right : A.left).aim('reach', dt, p.sub(palm.applyQuaternion(hq)), hq, this.reach.pose, 0.17);
+      used = free;
+    }
+    if (used <= 0 && !carryHand(1)) {
+      if (this.watchT > 0 && !this.leftHand) A.right.aim('off', dt);
+      else rest(A.right, 1);
+    }
+    if (used >= 0 && !carryHand(-1)) {
+      if (aiming || this.watchT > 0) {
+        const p = aiming ? V(-0.146, -0.055, -0.305) : V(0.025, -0.025, -0.287);
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(aiming ? 1.2 : 1.25, -Math.PI / 2 + 0.12, 0));
+        A.left.aim(aiming ? 'compassCheck' : 'watch', dt, p, q, 'read', 0.39, 0, 0.39);
+      } else rest(A.left, -1);
+    }
   }
 
   // ---- knocks and falls ---------------------------------------------------------------------------

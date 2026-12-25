@@ -54,7 +54,7 @@ Magnification, field of view and brightness all come from the real formulas, so 
 ### Handling gear
 
 Everything is carried by hand, and your arms are always in view. Big tubes, mounts and tripods take both arms. Small things take one
-hand each. **Q** puts something down where you stand, and you can pick it up again. There are no quick swaps.
+hand each. Your fingers open as you reach and close around the part as you lift it. **Q** puts something down where you stand, and you can pick it up again. There are no quick swaps.
 
 - **The shed:** all the gear lives in a walk-in shed beside the pad. Tubes and the parts case are on the bench, weights under it,
   mounts on crates, tripods on the floor.

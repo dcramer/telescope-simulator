@@ -89,6 +89,7 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 83 | Far more depth and visual fidelity in everything | In progress | Scanned materials and models instead of flat, coded surfaces, then a lighting pass |
 | 84 | The sky must look as realistic as possible. It is the most important part of the game | Open | Comes before the furniture and the house: by eye, in the finder, and in every eyepiece |
 | 85 | Real star charts, loaded piece by piece as you point the telescope | Open | Built ahead from public surveys into the game's own files. The game never calls another service. Anything very large becomes a download button, and is kept by the browser |
+| 86 | Relax the hands while walking, grip each part and keep the sleeves and watch clear | In progress | Checked walking, carrying, fitting, balance, controls and mirrors. Long reaches still stretch the arms. |
 
 ## Next: the sky
 

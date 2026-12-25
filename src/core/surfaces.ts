@@ -1,0 +1,121 @@
+import * as THREE from 'three';
+import { clamp, fbm, hash2, lerp, smooth, tnoise } from './noise';
+
+type RGB = [number, number, number];
+interface Spec {
+  size?: number;
+  h: (u: number, v: number) => number;
+  c: (u: number, v: number, h: number) => RGB;
+  r: (u: number, v: number, h: number) => number;
+  bump?: number;
+}
+export interface Surface { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture }
+
+let aniso = 8;
+export const setAnisotropy = (n: number) => { aniso = n; };
+
+function tex(data: Uint8Array, size: number, srgb: boolean) {
+  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = aniso;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** Bakes a height, colour and roughness function into a tileable PBR texture set. */
+export function surface(s: Spec): Surface {
+  const n = s.size ?? 512, H = new Float32Array(n * n);
+  const col = new Uint8Array(n * n * 4), nor = new Uint8Array(n * n * 4), rou = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) H[y * n + x] = s.h(x / n, y / n);
+  const k = (s.bump ?? 1) * n / 64;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = y * n + x, j = i * 4, u = x / n, v = y / n, h = H[i];
+    const dx = (H[y * n + (x + 1) % n] - H[y * n + (x + n - 1) % n]) * k;
+    const dy = (H[((y + 1) % n) * n + x] - H[((y + n - 1) % n) * n + x]) * k;
+    const l = 1 / Math.hypot(dx, dy, 1);
+    nor[j] = 127.5 - dx * l * 127.5; nor[j + 1] = 127.5 - dy * l * 127.5; nor[j + 2] = 127.5 + l * 127.5; nor[j + 3] = 255;
+    const c = s.c(u, v, h);
+    col[j] = clamp(c[0]) * 255; col[j + 1] = clamp(c[1]) * 255; col[j + 2] = clamp(c[2]) * 255; col[j + 3] = 255;
+    const r = clamp(s.r(u, v, h)) * 255;
+    rou[j] = rou[j + 1] = rou[j + 2] = r; rou[j + 3] = 255;
+  }
+  return { map: tex(col, n, true), normalMap: tex(nor, n, false), roughnessMap: tex(rou, n, false) };
+}
+
+const mix = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const scale = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k];
+
+export const recipes = {
+  lawn: () => surface({
+    size: 512, bump: 0.5,
+    h: (u, v) => fbm(u, v, 24, 24, 4, 3),
+    c: (u, v, h) => mix(mix([0.13, 0.19, 0.07], [0.2, 0.26, 0.1], fbm(u, v, 5, 5, 4, 9)), [0.2, 0.16, 0.1], smooth(0.62, 0.8, h) * 0.6),
+    r: () => 0.95,
+  }),
+  pavers: () => {
+    const N = 4;
+    const cell = (u: number, v: number) => {
+      const row = Math.floor(v * N), x = u * N + (row % 2) * 0.5, cx = Math.floor(x) % N;
+      const fx = x - Math.floor(x), fy = v * N - row;
+      const wob = (fbm(u, v, 40, 40, 2, 5) - 0.5) * 0.02;
+      return { id: hash2(cx, row, 7), e: Math.min(fx, 1 - fx, fy, 1 - fy) + wob };
+    };
+    return surface({
+      size: 1024, bump: 0.55,
+      h: (u, v) => { const c = cell(u, v); return smooth(0.008, 0.035, c.e) * (0.8 + c.id * 0.12) + fbm(u, v, 48, 48, 4, 2) * 0.12 + fbm(u, v, 9, 9, 3, 6) * 0.08; },
+      c: (u, v) => {
+        const c = cell(u, v), g = fbm(u, v, 12, 12, 5, 4);
+        const stone = scale(mix([0.44, 0.41, 0.37], [0.36, 0.36, 0.37], c.id), 0.72 + g * 0.5);
+        return mix(mix([0.1, 0.11, 0.06], [0.16, 0.13, 0.1], g), stone, smooth(0.006, 0.03, c.e));
+      },
+      r: (u, v) => 0.72 + fbm(u, v, 20, 20, 3, 8) * 0.25,
+    });
+  },
+  /** Planks run along v; `n` of them across the tile. */
+  planks: (n: number, a: RGB, b: RGB, gap = 0.03) => {
+    const grain = (u: number, v: number) => { const p = Math.floor(u * n); return fbm(u + p * 0.37, v + hash2(p, 1) , n * 14, 3, 4, 11 + p); };
+    return surface({
+      size: 1024, bump: 0.32,
+      h: (u, v) => { const f = u * n - Math.floor(u * n); return smooth(0, gap, Math.min(f, 1 - f)) * 0.8 + grain(u, v) * 0.25; },
+      c: (u, v) => {
+        const p = Math.floor(u * n), f = u * n - p, g = grain(u, v);
+        const c = scale(mix(a, b, clamp(g * 1.3 - 0.15)), 0.78 + hash2(p, 3) * 0.4);
+        return scale(c, lerp(0.18, 1, smooth(0, gap * 0.9, Math.min(f, 1 - f))));
+      },
+      r: (u, v) => 0.62 + grain(u, v) * 0.35,
+    });
+  },
+  siding: () => surface({
+    size: 512, bump: 0.7,
+    h: (u, v) => { const f = v * 6 - Math.floor(v * 6); return (1 - f) * 0.5 + fbm(u, v, 6, 60, 3, 2) * 0.05 - (f > 0.96 ? 0.25 : 0); },
+    c: (u, v) => { const f = v * 6 - Math.floor(v * 6), g = fbm(u, v, 4, 40, 4, 5); return scale([0.5, 0.55, 0.58], (0.82 + g * 0.28) * lerp(1, 0.45, smooth(0.9, 0.98, f))); },
+    r: () => 0.7,
+  }),
+  shingles: () => {
+    const cell = (u: number, v: number) => { const R = 12, C = 8, row = Math.floor(v * R), x = u * C + hash2(row, 4) * 1, c = Math.floor(x) % C; return { id: hash2(c, row, 3), fx: x - Math.floor(x), fy: v * R - row }; };
+    return surface({
+      size: 512, bump: 0.7,
+      h: (u, v) => { const c = cell(u, v); return (1 - c.fy) * 0.4 + (Math.min(c.fx, 1 - c.fx) < 0.03 ? -0.2 : 0) + c.id * 0.1 + fbm(u, v, 80, 80, 2, 1) * 0.15; },
+      c: (u, v) => { const c = cell(u, v); return scale([0.2, 0.19, 0.2], (0.6 + c.id * 0.7) * (0.8 + tnoise(u * 160, v * 160, 160) * 0.4) * (c.fy > 0.93 ? 0.5 : 1)); },
+      r: () => 0.92,
+    });
+  },
+  bark: () => surface({
+    size: 512, bump: 1.1,
+    h: (u, v) => { const n = fbm(u, v, 14, 4, 5, 3); return Math.abs(n - 0.5) * 2.4; },
+    c: (u, v, h) => mix([0.09, 0.07, 0.055], [0.27, 0.22, 0.18], clamp(h * 1.2) * (0.6 + 0.4 * fbm(u, v, 30, 30, 2, 5))),
+    r: () => 0.95,
+  }),
+  concrete: () => surface({
+    size: 512, bump: 0.2,
+    h: (u, v) => fbm(u, v, 32, 32, 5, 1),
+    c: (u, v) => scale([0.45, 0.44, 0.42], 0.7 + fbm(u, v, 6, 6, 5, 2) * 0.5),
+    r: () => 0.88,
+  }),
+  /** Fine orange-peel of powder coat: colour is left white so materials can tint it. */
+  powder: () => surface({ size: 256, bump: 0.1, h: (u, v) => fbm(u, v, 64, 64, 2, 1), c: () => [1, 1, 1], r: (u, v) => 0.85 + fbm(u, v, 32, 32, 2, 4) * 0.3 }),
+  brushed: () => surface({ size: 512, bump: 0.05, h: (u, v) => fbm(u, v, 4, 256, 2, 1), c: (u, v) => scale([1, 1, 1], 0.86 + 0.14 * fbm(u, v, 3, 200, 2, 6)), r: (u, v) => 0.7 + fbm(u, v, 4, 200, 2, 3) * 0.6 }),
+  foam: () => surface({ size: 256, bump: 0.5, h: (u, v) => fbm(u, v, 90, 90, 2, 1), c: (u, v) => scale([0.06, 0.06, 0.065], 0.7 + 0.6 * tnoise(u * 128, v * 128, 128)), r: () => 1 }),
+};

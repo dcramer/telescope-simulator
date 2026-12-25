@@ -10,7 +10,7 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 4 | Fix the weird lighting bugs | Done | Stripes on walls, hard edges on the lawn, light through walls, black blades of grass |
 | 5 | Lights feel low, or the player too tall | Done | Both were true. Eye level is 1.58 m and every lamp went up |
 | 6 | Telescope physics: knock it over | Done | Run into it and it goes over; walk into it and it only shifts. The heavy 14-inch rocks but stands |
-| 7 | Better audio | In progress | |
+| 7 | Better audio | Done | Real recordings by surface, weight and material. Nobody has listened to it yet, so check the levels |
 | 8 | A watch on your arm for the time | Done | V |
 | 9 | Lower mouse sensitivity | Done | Half the old speed, and slower while zoomed in |
 | 10 | Pick up the headlamp in the shed and put it on | Done | On a hook by the shed switch. L does nothing until you wear it |
@@ -26,10 +26,10 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 20 | Moon centred in the finder but missing in the eyepiece | Done | It starts closer, the game says when it is off, and it is remembered |
 | 21 | Go To needs a hand controller, after polar aligning | Done | Polar align, centre one star, then choose from the screen |
 | 25 | More detail in lighting and graphics, with traced light and reflections, and smooth movement | In progress | Browsers have no hardware ray tracing, so light is traced in our own code. The first pass (#3) was not enough |
-| 26 | The sky must move as it really does | In progress | Checking it against real positions |
+| 26 | The sky must move as it really does | Done | Checked against real positions through the night |
 | 27 | One chosen place, by latitude and longitude, and everything worked out from it, so more places can be added | Done | One entry in ephem.ts. Southern places still need another way to polar align |
-| 28 | A whole night: start at dusk, get truly dark, then dawn, and the night ends at morning | In progress | Trying a clock 12 times real speed on foot and real speed at the eyepiece. Tune after playing |
-| 29 | A properly dark sky. It looks too light for the Milky Way to show. The Moon's phase should set how light the yard is and how much you can see | In progress | One sky brightness figure drives the sky, star count, Milky Way and yard light |
+| 28 | A whole night: start at dusk, get truly dark, then dawn, and the night ends at morning | Done | Dusk to dawn, then a "Good morning" screen. The clock runs 12 times real speed on foot. Tune after playing |
+| 29 | A properly dark sky. It looks too light for the Milky Way to show. The Moon's phase should set how light the yard is and how much you can see | Done | One sky brightness figure, from Sun, Moon, town and lamps, drives everything |
 | 30 | A small dot to show where you are pointing, and easier targets | Done | Dot, and wider targets |
 | 31 | Open doors must be solid. You can walk through them | Done | All of them, and they push you as they swing |
 | 32 | The mouse sometimes flicks the view | Done | Impossible jumps are ignored |
@@ -43,14 +43,9 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 40 | Explain why polar aligning works with the dust cap on | Done | The prompt and Field Guide now say so |
 | 41 | Right click zooms in, to pick the exact part | Done | About 3 times, with a slower mouse |
 | 42 | Really high fidelity. Exceptional nebulae, amazing moonlight and shadows in the yard, reflective surfaces | In progress | The main thing for the graphics step, with #25 and #29 |
-
-## Next, once everything above works well
-
-| # | Asked for | Open questions |
-|---|---|---|
-| 22 | A simple start screen: just "Start new game", no settings | Where picture quality and mouse speed go. Probably the Field Guide |
-| 23 | Choose the time of year | Season, or an exact date? |
-| 24 | Maybe choose the Moon: full, or not | A full Moon washes out faint things, so it works like a difficulty setting. Undecided |
+| 22 | A simple start screen: just "Start new game", no settings | Done | Settings and lessons are in the Field Guide |
+| 23 | Choose the time of year | Done | Four seasons, each a real date |
+| 24 | Maybe choose the Moon: full, or not | Done | None, half or full |
 
 ## Later
 

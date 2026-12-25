@@ -23,7 +23,7 @@ for v in bm.verts:
     v[dl].clear()
     for g, x in w.items(): v[dl][g] = x
 mats = [m.name for m in ob.data.materials]; body = next(i for i, m in enumerate(mats) if 'body' in m)
-hb = bm.copy(); bmesh.ops.delete(hb, geom=[f for f in hb.faces if f.material_index == body], context='FACES'); hm = bpy.data.meshes.new('head'); hb.to_mesh(hm); hb.free()
+hb = bm.copy(); bmesh.ops.delete(hb, geom=[f for f in hb.faces if f.material_index == body], context='FACES'); hm = ob.data.copy(); hm.name = 'head'; hb.to_mesh(hm); hb.free()
 bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index != body], context='FACES'); bm.to_mesh(ob.data); bm.free()
 head = ob.copy(); head.data = hm; head.name = 'head'; bpy.context.collection.objects.link(head); ob.name = 'body'
 mat = bpy.data.materials.new('body'); mat.use_nodes = True; nt = mat.node_tree; b = next(x for x in nt.nodes if x.type == 'BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value = 0.8
@@ -41,9 +41,25 @@ ob.data.materials.clear(); ob.data.materials.append(mat); head.data.materials.cl
 for p in ob.data.polygons: p.material_index = 0; p.use_smooth = True
 for p, i in zip(head.data.polygons, faces): p.material_index = i; p.use_smooth = True
 s = ob.modifiers.new('fine', 'SUBSURF'); s.levels = 1; s.boundary_smooth = 'PRESERVE_CORNERS'; bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_move_to_index(modifier='fine', index=0); bpy.ops.object.modifier_apply(modifier='fine')
+# two extra bones down each forearm and one in each upper arm, so a turn of the hand spreads along the sleeve instead of wringing it
+TWIST = {'Forearm': ('Hand', [('ForeTwist', 0.5), ('ForeTwist1', 1.0)]), 'UpperArm': ('Forearm', [('UpTwist', 0.0)])}
+for side in 'LR':
+    for limb, (end, parts) in TWIST.items():
+        src = ob.vertex_groups[f'Bip01 {side} {limb}']; W = arm.matrix_world; a0 = W @ bone[f'Bip01 {side} {limb}'].head_local; a1 = W @ bone[f'Bip01 {side} {end}'].head_local; ax = a1 - a0; made = [ob.vertex_groups.new(name=f'Bip01 {side} {n}') for n, _ in parts]
+        for v in ob.data.vertices:
+            w = next((g.weight for g in v.groups if g.group == src.index), 0)
+            if w < 1e-4: continue
+            t = max(0, min(1, (ob.matrix_world @ v.co - a0).dot(ax) / ax.dot(ax)))
+            if limb == 'Forearm': k = min(1, t * 2); m = max(0, t * 2 - 1); share = [(src, 1 - k), (made[0], k - m), (made[1], m)]
+            else: k = max(0, 1 - t * 1.6); share = [(src, 1 - k), (made[0], k)]
+            for g, x in share: g.add([v.index], w * x, 'REPLACE')
 bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
 for e in list(arm.data.edit_bones):
     if short(e.name) not in KEEP: arm.data.edit_bones.remove(e)
+for side in 'LR':
+    for limb, (end, parts) in TWIST.items():
+        e = arm.data.edit_bones[f'Bip01 {side} {limb}']; tip = arm.data.edit_bones[f'Bip01 {side} {end}'].head.copy()
+        for n, t in parts: x = arm.data.edit_bones.new(f'Bip01 {side} {n}'); x.matrix = e.matrix.copy(); x.length = e.length * 0.3; x.translate((tip - e.head) * t); x.parent = e; x.use_deform = True
 bpy.ops.object.mode_set(mode='OBJECT')
 for a in list(bpy.data.actions): bpy.data.actions.remove(a)
 bpy.ops.object.select_all(action='DESELECT')

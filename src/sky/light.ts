@@ -24,9 +24,9 @@ const air = (sinAlt: number) => 1 / Math.sqrt(1 - 0.96 * (1 - Math.max(0, sinAlt
 /** Sky glow from the Moon in one direction (Krisciunas and Schaefer 1991). `sep` in degrees. */
 export const moonGlow = (I: number, X: number, sep: number, sinAlt: number) => { const c = Math.cos(sep * DEG), f = 10 ** 5.36 * (1.06 + c * c) + 10 ** (6.15 - Math.max(8, sep) / 40); return f * I * 10 ** (-0.4 * K * X) * (1 - 10 ** (-0.4 * K * air(sinAlt))); };
 
-/** @param sunAlt degrees @param moonAlt degrees @param phase lit fraction of the Moon, 0..1 @param lamps 0..1 stray light in the yard */
-export function nightLight(sunAlt: number, moonAlt: number, phase: number, lamps = 0): NightLight {
-  const natural = 65, town = 62, a = Math.acos(clamp(phase * 2 - 1, -1, 1)) / DEG, sinM = Math.sin(moonAlt * DEG), up = clamp((moonAlt + 0.6) / 2.5), moonI = 10 ** (-0.4 * (3.84 + 0.026 * a + 4e-9 * a ** 4)) * up, moonX = air(sinM), moon = up ? moonGlow(moonI, moonX, 90 - moonAlt, 1) : 0;
+/** @param sunAlt degrees @param moonAlt degrees @param phase lit fraction of the Moon, 0..1 @param lamps 0..1 stray light in the yard @param sunlit less than 1 while the Moon is eclipsed */
+export function nightLight(sunAlt: number, moonAlt: number, phase: number, lamps = 0, sunlit = 1): NightLight {
+  const natural = 65, town = 62, a = Math.acos(clamp(phase * 2 - 1, -1, 1)) / DEG, sinM = Math.sin(moonAlt * DEG), up = clamp((moonAlt + 0.6) / 2.5), moonI = 10 ** (-0.4 * (3.84 + 0.026 * a + 4e-9 * a ** 4)) * up * sunlit, moonX = air(sinM), moon = up ? moonGlow(moonI, moonX, 90 - moonAlt, 1) : 0;
   const twilight = sunAlt > -18.5 ? 10 ** (0.02 + 0.5 * (Math.min(sunAlt, 0) + 18) + (sunAlt > 0 ? 0.12 * sunAlt : 0)) - 0.6 : 0, total = natural + town + moon + Math.max(0, twilight) + lamps * 420, sqm = toSqm(total);
   return { natural, town, moon, twilight: Math.max(0, twilight), total, sqm, faintest: faintest(sqm), moonlight: moonI / 10 ** (-0.4 * 3.84) * 10 ** (-0.4 * K * (moonX - 1)) * Math.max(0, sinM) ** 0.4, moonI, moonX };
 }

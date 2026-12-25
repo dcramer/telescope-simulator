@@ -16,6 +16,8 @@
 | M27 (`deep/`) | [Pan-STARRS1 Surveys](https://outerspace.stsci.edu/display/PANSTARRS/), University of Hawaii and STScI | Free to use with credit |
 | Jupiter, Saturn, its rings and Mars | [Solar System Scope](https://www.solarsystemscope.com/textures/), from NASA images | CC BY 4.0 |
 | Moon colour and terrain (`moon-*.webp`) | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720), NASA's Scientific Visualization Studio, from LRO data | Public domain |
+| Orbits of Saturn's moons and Comet NEOWISE, and the test positions in `tests/horizons.json` | [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/), NASA/JPL | Public domain |
+| Longitude of the Great Red Spot | Amateur measurements collected by [Project Pluto](https://www.projectpluto.com) | Facts, with credit |
 | Milky Way (`milkyway.webp`) | [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851), NASA/Goddard Space Flight Center Scientific Visualization Studio | Public domain |
 
 `yard-light.bin` is made by `tools/bake-light.mjs` from the game's own yard.

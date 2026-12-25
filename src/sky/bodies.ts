@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { NOISE } from './glsl';
-import { BODIES, type BodyId, type Ephemeris } from './ephem';
+import { BODIES, SITE, type BodyId, type Ephemeris } from './ephem';
+import { days, LIFT, redSpot } from './orbits';
 
 const KIND: Record<BodyId, number> = { Moon: 0, Jupiter: 1, Saturn: 2, Mars: 3, Venus: 4, Mercury: 5, Uranus: 6, Neptune: 7 };
 const OBLATE: Partial<Record<BodyId, number>> = { Jupiter: 0.0649, Saturn: 0.098 };
@@ -30,12 +31,12 @@ export class Bodies {
         uniforms: {
           uExt: { value: ext }, uPole: { value: new THREE.Vector3() }, uX: { value: new THREE.Vector3() }, uY: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3() },
           uObl: { value: 1 / (1 - (OBLATE[id] ?? 0)) }, uGain: id === 'Moon' ? this.moonGain : this.gain,
-          tC: { value: id === 'Jupiter' ? tex.jupiter : id === 'Mars' ? tex.mars : id === 'Saturn' ? tex.saturn : tex.color }, tShade: { value: tex.shade }, tRing: { value: tex.ring }, uFine: { value: 0 }, tSx: { value: tex.sx }, tSy: { value: tex.sy }, uExt2: { value: 1 },
+          tC: { value: id === 'Jupiter' ? tex.jupiter : id === 'Mars' ? tex.mars : id === 'Saturn' ? tex.saturn : tex.color }, tShade: { value: tex.shade }, tRing: { value: tex.ring }, uFine: { value: 0 }, tSx: { value: tex.sx }, tSy: { value: tex.sy }, uSpot: { value: 0 }, uMoons: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1e3, 0)) }, uEAt: { value: new THREE.Vector3(0, 0, 1e3) }, uEAl: { value: new THREE.Vector3(1, 0, 0) }, uEW: { value: new THREE.Vector2() },
         },
-        vertexShader: /* glsl */ `varying vec2 vP; varying float vAlt; uniform float uExt;
-          void main(){ vP = position.xy*uExt; vec4 w = modelMatrix*vec4(position,1.0); vAlt = normalize(w.xyz-cameraPosition).y; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        vertexShader: /* glsl */ `varying vec2 vP; varying float vAlt; uniform float uExt; ${LIFT(SITE.height)}
+          void main(){ vP = position.xy*uExt; vec3 w = lift(normalize(mat3(modelMatrix)*position+modelMatrix[3].xyz-cameraPosition)); vAlt = w.y; gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*w*1000.0,1.0); }`,
         fragmentShader: /* glsl */ `
-          varying vec2 vP; varying float vAlt; uniform vec3 uPole,uX,uY,uSun; uniform float uObl,uGain,uFine; uniform sampler2D tC,tSx,tSy,tShade,tRing;
+          varying vec2 vP; varying float vAlt; uniform vec3 uPole,uX,uY,uSun; uniform float uObl,uGain,uFine,uSpot; uniform vec4 uMoons[4]; uniform vec3 uEAt,uEAl; uniform vec2 uEW; uniform sampler2D tC,tSx,tSy,tShade,tRing;
           ${NOISE}
           const float PI = 3.14159265;
           vec3 sq(vec3 p){ return p + (uObl-1.0)*dot(p,uPole)*uPole; }
@@ -69,12 +70,16 @@ export class Bodies {
               float lam = max(m0,0.0)*1.15;
               lit = mix(lam, ls, 0.45+0.4*full) * 1.0;
               // real shadows: the Sun must stand higher than the hills to the east or west of here. It is half a degree wide, so their edges are soft
-              float es = dot(uSun,E) > 0.0 ? 0.0 : 0.5, hz = texture2D(tShade, vec2(clamp(uv.x,0.0002,0.9998)*0.5+es, uv.y)).r; hz *= hz*0.5585; lit *= smoothstep(-0.0052,0.0052,asin(clamp(mu0,-1.0,1.0))-hz);
+              float es = dot(uSun,E) > 0.0 ? 0.0 : 0.5, hz = texture2D(tShade, vec2(clamp(uv.x,0.0002,0.9998)*0.5+es, uv.y)).r; hz *= hz*0.5585; lit *= mix(smoothstep(-0.0052,0.0052,asin(clamp(mu0,-1.0,1.0))-hz), 1.0, smoothstep(0.985,0.9995,uSun.z)); // near full Moon every shadow hides behind what casts it
               vec3 alb = textureLod(tC,uv,lod(8192.0,aa)).rgb; alb = pow(alb, vec3(1.18));
               c = alb*(lit + 0.0035*(1.0-uSun.z)*vec3(0.8,0.95,1.2))*1.25;
+              if (uEW.y > 0.0) { // the Earth's shadow: dark at the edge, copper inside, from sunlight bent through our own air
+                vec3 e = p-uEAt; float off = length(e-dot(e,uEAl)*uEAl), pen = smoothstep(uEW.y,uEW.x,off), umb = smoothstep(uEW.x+0.025,uEW.x-0.03,off), deep = off/max(uEW.x,1e-3);
+                vec3 glow = mix(vec3(0.011,0.0026,0.0009), vec3(0.030,0.016,0.011), smoothstep(0.45,1.0,deep)); c *= mix(vec3(1.0-0.93*pen*pen), glow*(1.0+smoothstep(0.85,1.0,deep)*vec3(0.4,1.2,2.2)), umb); }
             #elif KIND == 1
-              c = textureLod(tC, vec2(lon/(2.0*PI)+0.5-0.3042, lat/PI+0.5), lod(3072.0,aa)).rgb; c = mix(vec3(dot(c,vec3(0.3,0.55,0.15))), c, 0.85)*1.25; // spacecraft map, with the Great Red Spot at its longitude
+              c = textureLod(tC, vec2((lon-uSpot)/(2.0*PI)+0.3643, lat/PI+0.5), lod(3072.0,aa)).rgb; c = mix(vec3(dot(c,vec3(0.3,0.55,0.15))), c, 0.85)*1.25; // spacecraft map, with the Great Red Spot at its longitude
               c *= pow(max(mu0,0.0),0.72)*0.95;
+              for (int i=0;i<4;i++) { vec3 m = uMoons[i].xyz-p; float t = dot(m,uSun); if (t > 0.0) { float off = length(m-t*uSun), w = t*0.00094+uFine*0.5+0.0015; c *= 1.0-0.985*(1.0-smoothstep(uMoons[i].w-w,uMoons[i].w+w,off)); } } // the shadows of its moons
               edge *= smoothstep(0.0,0.16+uFine*1.5,N.z);
             #elif KIND == 2
               c = textureLod(tC, vec2(lon/(2.0*PI)+0.5, lat/PI+0.5), lod(1024.0,aa)).rgb*1.12;
@@ -119,6 +124,8 @@ export class Bodies {
       const y = s.pole.clone().cross(s.prime);
       mat.uniforms.uPole.value.copy(s.pole).applyMatrix4(I); mat.uniforms.uX.value.copy(s.prime).applyMatrix4(I);
       mat.uniforms.uY.value.copy(y).applyMatrix4(I); mat.uniforms.uSun.value.copy(s.sun).applyMatrix4(I);
+      if (id === 'Jupiter') { mat.uniforms.uSpot.value = redSpot(days(e.ms)) * Math.PI / 180; e.shadows.forEach((m, i) => { const w = mat.uniforms.uMoons.value[i] as THREE.Vector4, v = new THREE.Vector3(m.x, m.y, m.z).applyMatrix4(I); w.set(v.x, v.y, v.z, m.w); }); }
+      if (id === 'Moon') { mat.uniforms.uEAt.value.copy(e.eclipse.at).applyMatrix4(I); mat.uniforms.uEAl.value.copy(e.eclipse.along).applyMatrix4(I); mat.uniforms.uEW.value.set(e.eclipse.umbra, e.eclipse.light < 0.9999 ? e.eclipse.penumbra : 0); }
     }
   }
   /** Hide discs too small to resolve; the star renderer draws those as points. */

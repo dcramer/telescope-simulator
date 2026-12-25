@@ -1,3 +1,5 @@
+import { SITE } from './ephem';
+import { LIFT } from './orbits';
 import * as THREE from 'three';
 import { NOISE } from './glsl';
 import { SMUDGES } from './catalog';
@@ -21,7 +23,7 @@ export class DeepSky {
       const mat = new THREE.ShaderMaterial({
         defines: { KIND: s.kind }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         uniforms: { uP: { value: new THREE.Vector4(...s.p) }, uPA: { value: s.pa * DEG }, uGain: this.gain, uAmp: { value: 10 ** (0.4 * (21.9 - s.sb)) }, uTint: { value: new THREE.Color(...(s.tint ?? [0.92, 0.96, 1])) }, uHalf: { value: s.half }, uUhc: this.uhc, uLine: { value: s.line ?? 0 }, uCol: this.colour, uDepth: this.depth, tMap: { value: null } },
-        vertexShader: `varying vec2 vP; varying float vAlt; void main(){ vP=position.xy; vAlt=normalize((modelMatrix*vec4(position,1.0)).xyz-cameraPosition).y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        vertexShader: `varying vec2 vP; varying float vAlt; ${LIFT(SITE.height)} void main(){ vP=position.xy; vec3 w=lift(normalize((modelMatrix*vec4(position,1.0)).xyz-cameraPosition)); vAlt=w.y; gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*w*1000.0,1.0); }`,
         fragmentShader: /* glsl */ `
           varying vec2 vP; varying float vAlt; uniform vec4 uP; uniform float uPA,uGain,uAmp,uHalf,uUhc,uLine,uCol,uDepth; uniform vec3 uTint; uniform sampler2D tMap;
           ${NOISE}

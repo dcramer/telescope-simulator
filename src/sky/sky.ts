@@ -4,7 +4,10 @@ import { eyeGain, nightLight, type NightLight } from './light';
 import { Bodies, type BodyMaps } from './bodies';
 import { MULTIPLES } from './catalog';
 import { DeepSky } from './deepsky';
-import { Ephemeris, vec } from './ephem';
+import { CometSky } from './comet';
+import { Ephemeris, SITE, vec } from './ephem';
+import { LIFT, VARIABLES, variableMag } from './orbits';
+import { Passes } from './passes';
 import { Speckle } from './speckle';
 import { bvColor, CAP, SPLIT, StarTiles, unpack } from './stars';
 
@@ -25,7 +28,7 @@ export interface Figure { id: string; name: string; dir: THREE.Vector3 }
 export class Sky {
   group = new THREE.Group();
   eph = new Ephemeris();
-  bodies!: Bodies; deep = new DeepSky(); speckle = new Speckle();
+  bodies!: Bodies; deep = new DeepSky(); speckle = new Speckle(); comet = new CometSky(); passes = new Passes();
   names: NamedStar[] = []; figures: Figure[] = [];
   chart!: THREE.LineSegments;
   private starMat: THREE.ShaderMaterial; private dome: THREE.Mesh; private domeMat: THREE.ShaderMaterial;
@@ -45,8 +48,9 @@ export class Sky {
         uniform float uPpr,uLimit,uGain,uGamma,uPsf,uHalo,uDefocus,uJitter,uTwinkle,uTime,uMoonWash,uSpikes,uBaht,uSpeck,uCap; uniform vec2 uRes; uniform vec4 uMoon;
         varying vec3 vC; varying float vI,vS,vH,vSpk,vBig; flat varying float vFr;
         float h(float n){ return fract(sin(n)*43758.5453); }
+        ${LIFT(SITE.height)}
         void main(){
-          vec3 wd = normalize(mat3(modelMatrix)*position); float s = max(wd.y,0.0), X = 1.0/(s+0.05*exp(-11.0*s)+0.0);
+          vec3 wd = lift(normalize(mat3(modelMatrix)*position)); float s = max(wd.y,0.0), X = 1.0/(s+0.05*exp(-11.0*s)+0.0);
           float md = dot(position,uMoon.xyz);
           float mag = aMag.x + 0.17*(min(X,20.0)-1.0) + uMoonWash*2.2*exp(-acos(clamp(md,-1.0,1.0))*4.0);
           float b = pow(10.0, 0.4*(uLimit-mag));
@@ -58,7 +62,7 @@ export class Sky {
           vS = uPsf*(1.0+(0.10*lb+0.05*pow(clamp(lb0-2.6,0.0,6.0),1.45))*step(uDefocus,2.0)); vH = uHalo*lb;
           vec3 sat = pow(aCol, vec3(1.7)); vC = mix(vec3(dot(sat,vec3(0.33)))*1.3, sat, clamp(0.22+lb*0.19,0.0,1.0)); vC = mix(vC, vC*vec3(1.12,0.93,0.8), clamp((X-1.5)*0.12,0.0,1.0));
           vSpk = uSpikes*clamp(lb-3.2,0.0,6.0); if (uBaht > 0.5) vSpk = clamp(lb-1.5,0.0,8.0)*2.2;
-          gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0);
+          gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*wd*1000.0,1.0);
           vec2 j = vec2(sin(uTime*5.1+id*0.02)+0.6*sin(uTime*11.7+1.0), cos(uTime*4.3+id*0.03)+0.6*sin(uTime*9.1));
           gl_Position.xy += j*uJitter/uRes*2.0*gl_Position.w;
           gl_PointSize = min(2.0*max(max(vS*3.0,uDefocus+2.0)+vH*2.6+vSpk*7.0,vBig)+1.0, 1000.0);
@@ -93,10 +97,10 @@ export class Sky {
     });
     this.domeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
-      uniforms: { tMW: { value: null }, uInv: { value: new THREE.Matrix3() }, uSky: { value: 1 }, uMilky: { value: 1 }, uMoon: { value: new THREE.Vector3(0, 1, 0) }, uMoonI: { value: new THREE.Vector2() }, uTwi: { value: 0 }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uTown: { value: 60 }, uGain: { value: 1e-5 }, uCloud: { value: 0 }, uCloudAt: { value: 0 } },
+      uniforms: { tMW: { value: null }, uInv: { value: new THREE.Matrix3() }, uSky: { value: 1 }, uMilky: { value: 1 }, uMoon: { value: new THREE.Vector3(0, 1, 0) }, uMoonI: { value: new THREE.Vector2() }, uTwi: { value: 0 }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uSunJ: { value: new THREE.Vector3(1, 0, 0) }, uTown: { value: 60 }, uGain: { value: 1e-5 }, uCloud: { value: 0 }, uCloudAt: { value: 0 } },
       vertexShader: `varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position.z = gl_Position.w*0.999999; }`,
       fragmentShader: /* glsl */ `
-        varying vec3 vD; uniform sampler2D tMW; uniform mat3 uInv; uniform float uSky,uMilky,uTwi,uTown,uGain; uniform vec2 uMoonI; uniform vec3 uMoon,uSun;
+        varying vec3 vD; uniform sampler2D tMW; uniform mat3 uInv; uniform float uSky,uMilky,uTwi,uTown,uGain; uniform vec2 uMoonI; uniform vec3 uMoon,uSun,uSunJ;
         uniform float uCloud,uCloudAt; float ch(vec2 p){ p = fract(p*vec2(123.34,345.45)); p += dot(p,p+34.345); return fract(p.x*p.y); } float cn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(ch(i),ch(i+vec2(1,0)),f.x),mix(ch(i+vec2(0,1)),ch(i+vec2(1,1)),f.x),f.y); } float cfbm(vec2 p){ float a = 0.5, s = 0.0; for (int i=0;i<5;i++) { s += a*cn(p); p = mat2(0.8,0.6,-0.6,0.8)*p*2.07+1.7; a *= 0.5; } return s*1.03; }
         float air(float h){ return 1.0/sqrt(1.0-0.96*(1.0-h*h)); }
         void main(){ // brightness in nanolamberts, by source
@@ -110,7 +114,11 @@ export class Sky {
           // twilight: blue overhead, a yellow to red band where the Sun is, and the Earth's shadow opposite
           if (uTwi > 0.01) { float up = clamp((uSun.y*57.3+18.0)/16.0,0.0,1.1), side = az*0.5+0.5; vec3 blue = vec3(0.42,0.86,1.75)*(1.0+1.1*exp(-h*3.0)), glow = mix(vec3(3.2,1.05,0.35),vec3(2.7,1.7,0.8),up)*exp(-h*mix(11.0,5.0,up))*pow(side,mix(5.0,2.2,up))*mix(16.0,5.0,up);
             vec3 belt = vec3(1.5,0.85,1.0)*exp(-pow((h-0.16)/0.09,2.0))*pow(1.0-side,2.0)*1.4*smoothstep(0.55,0.95,up); c += uTwi*(blue+glow+belt)*mix(1.0,0.6,(1.0-side)*exp(-h*9.0)); }
-          vec3 e = uInv*d; vec2 uv = vec2(fract(0.5-atan(e.y,e.x)/6.2831853), asin(clamp(e.z,-1.0,1.0))/3.14159265+0.5);
+          vec3 e = uInv*d;
+          // sunlight on dust between the planets: a soft cone along the zodiac after dusk and before dawn, and a very faint patch opposite the Sun
+          { float cs = clamp(dot(e,uSunJ),-1.0,1.0), el = max(degrees(acos(cs)),14.0), b = abs(dot(e,vec3(0.0,-0.397777,0.917482))), k = mix(3.4,1.5,smoothstep(35.0,90.0,el));
+            float z = 0.263*(2310.0*pow(30.0/el,2.65)*exp(-b*k)+45.0*exp(-pow((180.0-el)/14.0,2.0))+38.0*exp(-b*5.0)); c += min(z,900.0)*vec3(1.08,1.0,0.88)*exp(-0.16*min(X-1.0,10.0)); }
+          vec2 uv = vec2(fract(0.5-atan(e.y,e.x)/6.2831853), asin(clamp(e.z,-1.0,1.0))/3.14159265+0.5);
           vec3 mw = textureLod(tMW,uv,0.0).rgb; mw *= mw*266.8; float l = dot(mw,vec3(0.3,0.5,0.2));
           mw = mix(vec3(l)*vec3(0.94,0.99,1.1),mw,0.34); c *= uSky; c += mw*uMilky*exp(-0.16*min(X-1.0,8.0)); // NASA's measured map, in nanolamberts
           // thin high cloud low down: lit from below just after sunset, then only a faint shape against the glow of the town
@@ -132,13 +140,14 @@ export class Sky {
       const d = vec(ra, dec), lim = Math.cos(50 / 3600 * DEG);
       for (let i = 0; i < n; i++) if (pos[i * 3] * d.x + pos[i * 3 + 1] * d.y + pos[i * 3 + 2] * d.z > lim) mag[i * 2] = 40;
     }
-    this.cat = [pos, mag]; this.group.add(this.points(pos, mag, col));
+    const bright = this.points(pos, mag, col); this.cat = [pos, mag]; this.group.add(bright);
+    this.changing = VARIABLES.map((v) => { const d = vec(v.ra, v.dec); let at = 0, best = -1; for (let i = 0; i < n; i++) { const c = pos[i * 3] * d.x + pos[i * 3 + 1] * d.y + pos[i * 3 + 2] * d.z; if (c > best + 1e-9 && mag[i * 2] < 10.5) { best = c; at = i; } } return at; }); this.starMags = bright.geometry.attributes.aMag as THREE.BufferAttribute;
     this.group.add(this.extras());
     this.faint = this.points(new Float32Array(CAP * 3), new Float32Array(CAP * 2), new Float32Array(CAP * 3)); this.faint.geometry.setDrawRange(0, 0);
-    this.planetPts = this.points(new Float32Array(36), new Float32Array(24).fill(40), new Float32Array(36).fill(1));
+    this.planetPts = this.points(new Float32Array(360), new Float32Array(240).fill(40), new Float32Array(360).fill(1));
     this.group.add(this.faint, this.planetPts);
 
-    this.bodies = new Bodies(tex); this.group.add(this.bodies.group, this.deep.group);
+    this.bodies = new Bodies(tex); this.group.add(this.bodies.group, this.deep.group, this.comet.group);
     this.domeMat.uniforms.tMW.value = tex.milky;
     this.names = (names as [string, number, number, number][]).map(([name, ra, dec, m]) => ({ name, ra, dec, mag: m, dir: vec(ra, dec) }));
     const seg: number[] = [];
@@ -154,6 +163,9 @@ export class Sky {
     this.chart.layers.set(CHART_LAYER); this.chart.frustumCulled = false; this.chart.renderOrder = 4; this.chart.visible = false;
     this.group.add(this.chart); this.group.scale.setScalar(R); this.group.matrixAutoUpdate = false;
   }
+  private changing: number[] = []; private starMags!: THREE.BufferAttribute; private changedAt = 0;
+  /** Sets the stars that change to how bright they are now. */
+  private change() { if (Math.abs(this.eph.ms - this.changedAt) < 120e3) return; this.changedAt = this.eph.ms; VARIABLES.forEach((v, i) => { this.cat[1][this.changing[i] * 2] = variableMag(v, this.eph.ms); }); this.starMags.needsUpdate = true; }
   private cat: Float32Array[] = [];
   /** Catalogue stars brighter than `mag` within `deg` of the north celestial pole, as [x, y, z, mag]. */
   bright(mag: number, deg: number) { const [P, M] = this.cat, out: number[][] = [], z = Math.cos(deg * DEG); for (let i = 0; i < M.length / 2; i++) if (M[i * 2] < mag && P[i * 3 + 2] > z) out.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2], M[i * 2]]); return out; }
@@ -196,15 +208,16 @@ export class Sky {
   /** Moves the sky to the current instant. */
   tick(time: number) {
     this.fallTick(time); { const u = this.domeMat.uniforms; u.uCloud.value = 0.35 + 0.65 * THREE.MathUtils.smoothstep(this.eph.sunAlt, -14, -5); u.uCloudAt.value = (this.eph.ms / 3.6e6 % 240) * 0.35; }
-    this.eph.update(); this.bodies.update(this.eph); this.starMat.uniforms.uTime.value = time;
+    this.eph.update(); this.bodies.update(this.eph); this.comet.update(this.eph); this.change(); this.starMat.uniforms.uTime.value = time;
     const P = this.planetPts.geometry.attributes.position.array as Float32Array, M = this.planetPts.geometry.attributes.aMag.array as Float32Array, C = this.planetPts.geometry.attributes.aCol.array as Float32Array;
     let k = 0; const tint: Record<string, number[]> = { Mars: [1, 0.62, 0.36], Saturn: [1, 0.9, 0.7], Jupiter: [1, 0.95, 0.85], Uranus: [0.7, 1, 1], Neptune: [0.6, 0.75, 1] };
     const put = (d: THREE.Vector3, m: number, r: number, c: number[]) => { P.set([d.x, d.y, d.z], k * 3); M.set([m, r], k * 2); C.set(c, k * 3); k++; };
     for (const b of this.eph.bodies.values()) if (b.id !== 'Moon') put(b.dir, b.mag, b.radius, tint[b.id] ?? [1, 1, 0.95]);
-    for (const s of this.eph.satellites) put(s.dir, s.mag, 0, [1, 0.97, 0.9]);
+    for (const s of this.eph.satellites) put(s.dir, s.mag, 0, [1, 0.97, 0.9]); if (this.comet.head) put(this.comet.head.dir, this.comet.head.mag, 0, [1, 0.95, 0.8]);
+    { const back = new THREE.Matrix4().copy(this.eph.rot).transpose(); for (const s of this.passes.tick(time, this.eph.sun, this.eph.sunAlt)) if (k < 118) put(s.dir.applyMatrix4(back), s.mag, 0, s.color); }
     this.planetPts.geometry.setDrawRange(0, k); for (const a of ['position', 'aMag', 'aCol']) this.planetPts.geometry.attributes[a].needsUpdate = true;
     const u = this.domeMat.uniforms, moon = this.eph.bodies.get('Moon')!;
-    this.eph.toWorld(moon.dir, u.uMoon.value); const L = this.light = nightLight(this.eph.sunAlt, Math.asin(THREE.MathUtils.clamp(u.uMoon.value.y, -1, 1)) / DEG, moon.phase, this.lamps); u.uMoonI.value.set(L.moonI, 10 ** (-0.4 * 0.172 * L.moonX)); u.uTown.value = L.town; u.uTwi.value = L.twilight; u.uSun.value.copy(this.eph.sun); u.uGain.value = eyeGain(L.total);
+    this.eph.toWorld(moon.dir, u.uMoon.value); const L = this.light = nightLight(this.eph.sunAlt, Math.asin(THREE.MathUtils.clamp(u.uMoon.value.y, -1, 1)) / DEG, moon.phase, this.lamps, this.eph.eclipse.light); u.uMoonI.value.set(L.moonI, 10 ** (-0.4 * 0.172 * L.moonX)); u.uTown.value = L.town; u.uTwi.value = L.twilight; u.uSun.value.copy(this.eph.sun); u.uSunJ.value.copy(this.eph.sunJ); u.uGain.value = eyeGain(L.total);
     u.uInv.value.setFromMatrix4(this.eph.rot).transpose();
     this.starMat.uniforms.uMoon.value.set(moon.dir.x, moon.dir.y, moon.dir.z, Math.cos(moon.radius));
     this.starMat.uniforms.uMoonWash.value = Math.min(1, L.moonlight * 2);
@@ -223,7 +236,7 @@ export class Sky {
     s.uPpr.value = v.pxPerRad; s.uCol.value.set(v.mirrorX ?? 0, v.mirrorY ?? 0); s.uLimit.value = v.limit; s.uGain.value = v.starGain; s.uGamma.value = v.gamma; s.uPsf.value = v.psf; s.uHalo.value = v.halo; s.uDefocus.value = v.defocus; s.uObs.value = v.obstruction;
     s.uSpikes.value = v.spikes; s.uJitter.value = v.jitter; s.uBaht.value = v.bahtinov; s.uShift.value = v.focusShift; s.uTwinkle.value = v.twinkle; s.uRes.value.set(w, h); this.streak.material.uniforms.uPx.value.set(1 / w, 1 / h);
     const d = this.domeMat.uniforms; d.uSky.value = v.sky; d.uMilky.value = v.milky; d.uGain.value = eyeGain(this.light.total) * v.dark;
-    this.deep.gain.value = v.deep * d.uGain.value * 65; s.uSpeck.value = v.speck ?? 0; s.uCap.value = v.cap ?? 60; s.uPrism.value.set(...(v.prism ?? [0, 0])); this.deep.uhc.value = v.uhc; this.deep.colour.value = v.colour; this.deep.depth.value = v.depth ?? 0.2; this.bodies.gain.value = v.planet; this.bodies.moonGain.value = v.moon; this.bodies.show(v.pxPerRad, this.eph, v.res ?? 4e-4);
+    this.deep.gain.value = v.deep * d.uGain.value * 65; this.comet.gain.value = d.uGain.value * v.sky; s.uSpeck.value = v.speck ?? 0; s.uCap.value = v.cap ?? 60; s.uPrism.value.set(...(v.prism ?? [0, 0])); this.deep.uhc.value = v.uhc; this.deep.colour.value = v.colour; this.deep.depth.value = v.depth ?? 0.2; this.bodies.gain.value = v.planet; this.bodies.moonGain.value = v.moon; this.bodies.show(v.pxPerRad, this.eph, v.res ?? 4e-4);
     if (dir) this.updateFaint(dir, fieldDeg, v.limit); else this.faint.geometry.setDrawRange(0, 0), this.faintKey = '';
   }
   depth(t: THREE.Texture | null) { this.starMat.uniforms.tDepth.value = t; this.starMat.uniforms.uUseDepth.value = t ? 1 : 0; }

@@ -23,6 +23,7 @@ Design: `docs/GAME_DESIGN.md`. Feedback and to-dos: `docs/FEEDBACK.md`.
 | `src/game/physics.ts`, `arms.ts`, `pad.ts`, `audio.ts` | Falls, hands, hand controller, sound |
 | `src/gear/specs.ts`, `rig.ts`, `models.ts` | Real gear figures, balance and assembly rules, 3D models |
 | `src/sky/ephem.ts`, `light.ts`, `sky.ts` | Place, date and positions; how dark it is; drawing the sky |
+| `src/sky/orbits.ts`, `comet.ts`, `passes.ts` | Orbits, refraction and changing stars; the comet; satellites and aeroplanes |
 | `src/sky/deepsky.ts`, `catalog.ts` | Nebulae and galaxies; the list of targets |
 | `src/sky/stars.ts`, `speckle.ts` | Real stars, loaded in tiles; how a star looks at high power |
 | `src/game/body.ts` | Your body: one model with bones, moved by recordings (`tools/build-body.py`, `build-moves.py`) |

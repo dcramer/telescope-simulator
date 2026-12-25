@@ -62,7 +62,7 @@ describe('hands', () => {
 
 describe('sky motion', () => {
   it('turns once in a sidereal day, about the pole', () => {
-    const t0 = Date.UTC(2020, 9, 23, 2), v = vec(100, 20), a = at(t0).toWorld(v), hour = at(t0 + 3600e3).toWorld(v), day = at(t0 + 86164.09e3).toWorld(v); expect(a.angleTo(day) / DEG).toBeLessThan(0.02);
+    const t0 = Date.UTC(2020, 9, 23, 2), v = vec(100, 20), turn = (ms: number) => v.clone().applyMatrix4(at(ms).rot), a = turn(t0), hour = turn(t0 + 3600e3), day = turn(t0 + 86164.09e3); expect(a.angleTo(day) / DEG).toBeLessThan(0.02);
     const flat = (x: typeof a) => x.clone().addScaledVector(POLE, -x.dot(POLE)); expect(flat(a).angleTo(flat(hour)) / DEG).toBeCloseTo(15.041, 1);
   });
   it('matches published positions for the yard', () => { // Sirius, 1 January 2021, 06:00 UT, worked out by hand from its sidereal time

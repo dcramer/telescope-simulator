@@ -93,6 +93,8 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 87 | Would Dasengine be a better base than Three.js? | Decided | Not now. It would mean rewriting the game in Rust, and it does not fix the arms. Look again for several players in one yard |
 | 88 | After fitting a low part you stayed crouched | Done | You stand up again |
 | 89 | Pointing at the diagonal offered to remove it while the eyepiece was still in it | Done | It takes the eyepiece out first |
+| 90 | The sky must be perfect: extraordinarily in-depth and accurate | In progress | Positions now checked in tests against NASA/JPL Horizons. Added: bending of light by the air, moon shadows on Jupiter, the Red Spot's real drift, Saturn's five brightest moons, lunar eclipses, zodiacal light, five stars that change, Comet NEOWISE in July 2020, satellites and aeroplanes. About 40 more deep-sky objects are being added in their own thread |
+| 91 | Lots of fun little Easter eggs in the house, and depth everywhere | In progress | In its own thread |
 
 ## Next: the sky
 

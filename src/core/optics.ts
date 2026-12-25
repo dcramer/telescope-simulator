@@ -66,15 +66,15 @@ export class OpticsRenderer {
 
   /** Brightness and sharpness for this optic, from exit pupil and aperture. */
   exposure(o: Optic, sky: Sky): SkyView {
-    const ep = o.aperture / o.power, k = Math.pow(Math.min(ep, 7) / 5, 1.35), stray = 1 + o.stray * 2.2;
+    const ep = o.aperture / o.power, k = Math.pow(Math.min(ep, 7) / 5, 1.35), dim = (sky.light.total / 130) ** -0.54; // a brighter sky hides faint things, because your eye turns down with it
     const fwhm = Math.hypot(116 / o.aperture, o.power > 15 ? o.seeing : 0.5) / 3600 * RAD * this.ppr;
     const moonDim = o.moonFilter ? 0.22 : 1, uhcSky = o.uhc ? 0.3 : 1;
     const blur = blurPx(o, this.ppr);
     const bright = THREE.MathUtils.clamp(Math.pow(ep / 1.5, 0.55), 0.35, 1.25);
     return {
-      pxPerRad: this.ppr, limit: limitMag(o) - (1 - o.adapted) * 1.2 - o.stray * 0.8 - (o.moonFilter ? 1.7 : 0) - (o.uhc ? 0.9 : 0) - sky.moonlight * 0.3 - (o.bahtinov ? 1.1 : 0), starGain: 0.12, gamma: 0.42,
+      pxPerRad: this.ppr, limit: limitMag(o) - (1 - o.adapted) * 1.2 - Math.max(0, 21.2 - sky.light.sqm) * 0.28 - (o.moonFilter ? 1.7 : 0) - (o.uhc ? 0.9 : 0) - (o.bahtinov ? 1.1 : 0), starGain: 0.12, gamma: 0.42,
       psf: Math.max(0.8, fwhm * 0.40), halo: 1.1, mirrorX: o.mirrors ? o.mirrors.x * (o.flip === 'none' ? 1 : -1) : 0, mirrorY: o.mirrors ? -o.mirrors.y * (o.flip === 'invert' ? -1 : 1) : 0, defocus: o.bahtinov ? 0 : blur, bahtinov: o.bahtinov ? 1 : 0, focusShift: THREE.MathUtils.clamp(Math.sign(o.focusError) * blur * 4.5, -60, 60), obstruction: o.obstruction, spikes: o.spikes ? 1 : 0, jitter: Math.min(3, o.seeing * 0.22 / 3600 * RAD * this.ppr), twinkle: 0.35,
-      sky: 0.55 * k * stray * uhcSky * moonDim, milky: 0.1 * k * uhcSky, deep: 0.36 * k * (0.35 + 0.65 * o.adapted) * moonDim, planet: 1.0 * bright, moon: 1.15 * Math.sqrt(bright) * moonDim * uhcSky, uhc: o.uhc ? 1 : 0, colour: THREE.MathUtils.clamp((o.aperture - 100) / 250, 0.05, 1), dark: 1,
+      sky: 1.5 * k * uhcSky * moonDim, milky: 150 * k * uhcSky, deep: 0.36 * dim * k * (0.35 + 0.65 * o.adapted) * moonDim, planet: 1.0 * bright, moon: 1.15 * Math.sqrt(bright) * moonDim * uhcSky, uhc: o.uhc ? 1 : 0, colour: THREE.MathUtils.clamp((o.aperture - 100) / 250, 0.05, 1), dark: 1,
     };
   }
 

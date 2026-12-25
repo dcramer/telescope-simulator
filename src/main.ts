@@ -20,6 +20,7 @@ async function boot() {
   title.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-l]'); if (!b) return; title.classList.add('out'); setTimeout(() => { title.hidden = true; }, 600); g.startLesson(b.dataset.l!); });
   g.onPrompt = (h) => { root.toggleAttribute('data-dark', g.yard.stray < 0.1 && g.headlamp !== 2); if (h === last) return; last = h; if (h) prompt.innerHTML = h; prompt.classList.toggle('on', !!h); };
   let corner = '', dot = ''; const cornerEl = $('corner'), dotEl = $('dot'); g.onCorner = (h) => { if (h !== corner) { corner = h; cornerEl.innerHTML = h; } }; g.onDot = (d) => { if (d !== dot) { dot = d; dotEl.className = d; } };
+  const end = $('end'); g.onEnd = () => { const n = g.seenTonight; book.toggle(false); g.paused = true; document.exitPointerLock?.(); end.innerHTML = `<h2>Good morning</h2><p>${n.length ? `Tonight you saw ${n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0]}.` : 'The Sun is coming up, so the stars are gone until tonight.'}</p><button>Finish</button>`; end.hidden = false; end.querySelector('button')!.onclick = () => { end.hidden = true; g.paused = false; home(); }; (end.querySelector('button') as HTMLElement).focus(); };
   g.onMenu = () => book.toggle(true); g.onChange = () => book.draw(); g.applyQuality();
   $('load').classList.add('done'); let t0 = performance.now();
   const loop = (t: number) => { g.frame((t - t0) / 1000); t0 = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop);

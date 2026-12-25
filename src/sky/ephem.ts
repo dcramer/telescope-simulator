@@ -32,7 +32,7 @@ export class Ephemeris {
   rot = new THREE.Matrix4();
   bodies = new Map<BodyId, BodyState>();
   satellites: Satellite[] = [];
-  sunAlt = -40;
+  sunAlt = -40; /** where the Sun is, in the yard's axes */ sun = new THREE.Vector3(1, -1, 0);
   private lastBodies = 0;
 
   set(ms: number) { this.ms = ms; this.lastBodies = 0; this.update(); }
@@ -75,7 +75,7 @@ export class Ephemeris {
     const sat = this.bodies.get('Saturn')!;
     const ph = (t.ut / 15.945) * 2 * Math.PI, u = new THREE.Vector3(0, 0, 1).cross(sat.pole).normalize(), v = sat.pole.clone().cross(u);
     this.satellites.push({ name: 'Titan', mag: 8.5, dir: sat.dir.clone().addScaledVector(u, Math.cos(ph) * 20.3 * sat.radius).addScaledVector(v, Math.sin(ph) * 20.3 * sat.radius).normalize() });
-    this.sunAlt = A.Horizon(t, this.observer, ...(() => { const s = A.Equator(A.Body.Sun, t, this.observer, true, true); return [s.ra, s.dec] as const; })(), 'normal').altitude;
+    const s = A.Equator(A.Body.Sun, t, this.observer, true, true), h = A.Horizon(t, this.observer, s.ra, s.dec, 'normal'); this.sunAlt = h.altitude; this.sun.set(Math.sin(h.azimuth * DEG) * Math.cos(h.altitude * DEG), Math.sin(h.altitude * DEG), -Math.cos(h.azimuth * DEG) * Math.cos(h.altitude * DEG));
   }
   private hidden(d: THREE.Vector3, id: BodyId, tmp: THREE.Vector3) { const b = this.bodies.get(id)!; return tmp.copy(d).sub(b.dir).length() < b.radius * 0.97; }
 

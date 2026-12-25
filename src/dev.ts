@@ -28,7 +28,7 @@ Object.assign(window, {
 import { Yard } from './world/yard';
 Object.assign(window, { yard(ms: number, x: number, y: number, z: number, az: number, alt: number, lights = 1, fov = 70, exp = 1.4) {
   let Y = (window as any)._y as Yard; if (!Y) { const t = performance.now(); Y = (window as any)._y = new Yard(); Y.build(import.meta.env.BASE_URL + "data/"); scene.add(Y.group); console.warn('build ms', performance.now() - t); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; }
-  Y.setLights(lights ? { porch: 1, strings: 1, living: 1, kitchen: 1 } : {}); Y.shed = lights ? 2 : 0; sky.eph.set(ms); sky.tick(1); Y.update(5, 3, sky.moonDir(), sky.moonlight);
+  Y.setLights(lights ? { porch: 1, strings: 1, living: 1, kitchen: 1 } : {}); Y.shed = lights ? 2 : 0; sky.eph.set(ms); sky.tick(1); Y.update(5, 3, sky.moonDir(), sky.moonlight, sky.light);
   const c = new THREE.PerspectiveCamera(fov, W / H, 0.05, 3000); c.position.set(x, y, z); const a = az * Math.PI / 180, e = alt * Math.PI / 180; c.lookAt(x + Math.sin(a) * Math.cos(e), y + Math.sin(e), z - Math.cos(a) * Math.cos(e)); c.updateMatrixWorld(); c.layers.enable(STAR_LAYER);
   Y.grass.update(c.position, 1); sky.prepare(c, { ...NAKED, pxPerRad: H / 2 / Math.tan(fov * Math.PI / 360), milky: 0.4 * (1 - 0.6 * sky.moonlight) }, W, H); pipe.ao = true; pipe.exposure = exp; pipe.render(scene, c, 1); const t = performance.now(); for (let i = 0; i < 20; i++) pipe.render(scene, c, 1); r.getContext().finish(); const px = new Uint8Array(4); r.getContext().readPixels(0, 0, 1, 1, 6408, 5121, px); return [((performance.now() - t) / 20).toFixed(1) + 'ms', r.info.render.triangles, r.info.memory.geometries];
 } });

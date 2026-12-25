@@ -11,7 +11,7 @@ export const NIGHTS: { id: string; name: string; note: string; ms: () => number;
   { id: 'winter', name: 'Jupiter and Orion', note: '8 December 2024. Jupiter is high and at its brightest. Orion is up, and the Moon is half lit.', ms: () => Date.UTC(2024, 11, 9, 4, 30), warm: false },
   { id: 'spring', name: 'Galaxies', note: '10 April 2021. No Moon, so the sky is dark. The best galaxies are high up.', ms: () => Date.UTC(2021, 3, 11, 4, 30), warm: true },
   { id: 'summer', name: 'Milky Way', note: '21 July 2020. No Moon. The brightest part of the Milky Way is in the south.', ms: () => Date.UTC(2020, 6, 22, 4, 45), warm: true },
-  { id: 'tonight', name: 'Tonight', note: 'The real sky for today, seen from 40° north.', ms: () => 0, warm: true },
+  { id: 'tonight', name: 'Tonight', note: 'The real sky for today, seen from the yard.', ms: () => 0, warm: true },
 ];
 const s = (done: boolean, text: string, how: string, why: string): Step => ({ done, text, how, why });
 

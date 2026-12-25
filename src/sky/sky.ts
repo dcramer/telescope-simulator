@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DEG, rng, hash2 } from '../core/noise';
+import { eyeGain, nightLight, type NightLight } from './light';
 import { Bodies } from './bodies';
 import { CLUSTERS, MULTIPLES } from './catalog';
 import { DeepSky } from './deepsky';
@@ -52,7 +53,7 @@ export class Sky {
         void main(){
           vec3 wd = normalize(mat3(modelMatrix)*position); float s = max(wd.y,0.0), X = 1.0/(s+0.05*exp(-11.0*s)+0.0);
           float md = dot(position,uMoon.xyz);
-          float mag = aMag.x + 0.17*(min(X,20.0)-1.0) + uMoonWash*(0.35+1.4*exp(-acos(clamp(md,-1.0,1.0))*3.5));
+          float mag = aMag.x + 0.17*(min(X,20.0)-1.0) + uMoonWash*2.2*exp(-acos(clamp(md,-1.0,1.0))*4.0);
           float b = pow(10.0, 0.4*(uLimit-mag));
           if (b < 0.5 || wd.y < -0.01 || md > uMoon.w || aMag.y*uPpr > 14.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); gl_PointSize = 0.0; return; }
           float id = dot(position, vec3(917.0,331.0,127.0));
@@ -94,24 +95,26 @@ export class Sky {
     });
     this.domeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
-      uniforms: { tMW: { value: null }, uInv: { value: new THREE.Matrix3() }, uSky: { value: 1 }, uMilky: { value: 1 }, uMoon: { value: new THREE.Vector3(0, 1, 0) }, uMoonI: { value: 0 }, uDark: { value: 1 }, uTwi: { value: 0 }, uSunAz: { value: new THREE.Vector3(1, 0, 0) } },
+      uniforms: { tMW: { value: null }, uInv: { value: new THREE.Matrix3() }, uSky: { value: 1 }, uMilky: { value: 1 }, uMoon: { value: new THREE.Vector3(0, 1, 0) }, uMoonI: { value: new THREE.Vector2() }, uTwi: { value: 0 }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uTown: { value: 60 }, uGain: { value: 1e-5 } },
       vertexShader: `varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position.z = gl_Position.w*0.999999; }`,
       fragmentShader: /* glsl */ `
-        varying vec3 vD; uniform sampler2D tMW; uniform mat3 uInv; uniform float uSky,uMilky,uMoonI,uDark,uTwi; uniform vec3 uMoon,uSunAz;
-        void main(){
-          vec3 d = normalize(vD); float h = max(d.y,0.0), X = 1.0/(h+0.07);
-          vec3 c = vec3(0.0085,0.0125,0.0225)*(1.0+0.35*(1.0-h));
-          c += vec3(0.052,0.036,0.022)*exp(-h*6.5)*(1.0+0.9*pow(max(0.0,dot(normalize(d.xz+1e-5),normalize(vec2(0.75,0.6)))),4.0));
-          c += vec3(0.006,0.011,0.008)*exp(-pow((h-0.12)/0.14,2.0));
-          float cm = max(dot(d,uMoon),0.0);
-          c += uMoonI*(vec3(0.011,0.017,0.03)*(0.55+0.5*(1.0-h)) + vec3(0.03,0.032,0.038)*pow(cm,14.0) + vec3(0.09)*pow(cm,250.0)+vec3(0.16)*pow(cm,4000.0));
-          c += uTwi*(vec3(0.03,0.07,0.16)*(1.0-h*0.5)+vec3(0.5,0.22,0.08)*exp(-h*7.0)*pow(max(0.0,dot(d,uSunAz)*0.5+0.5),3.0));
-          c *= uSky;
+        varying vec3 vD; uniform sampler2D tMW; uniform mat3 uInv; uniform float uSky,uMilky,uTwi,uTown,uGain; uniform vec2 uMoonI; uniform vec3 uMoon,uSun;
+        float air(float h){ return 1.0/sqrt(1.0-0.96*(1.0-h*h)); }
+        void main(){ // brightness in nanolamberts, by source
+          vec3 d = normalize(vD); float h = max(d.y,0.0), X = air(h), az = clamp(dot(normalize(d.xz+1e-5),normalize(uSun.xz+1e-5)),-0.9999,0.9999);
+          // starlight and airglow: a little brighter towards the horizon, faintly green in a band
+          vec3 c = 65.0*mix(1.0,1.55,pow(1.0-h,3.0))*vec3(0.80,0.98,1.28); c += vec3(10.0,24.0,12.0)*exp(-pow((h-0.16)/0.13,2.0));
+          // town glow: warm, low, and strongest over the town to the south-east
+          float t = max(0.0,dot(normalize(d.xz+1e-5),normalize(vec2(0.75,0.6)))); c += uTown*vec3(1.28,0.98,0.72)*(0.55+4.2*exp(-h*7.0)*(0.7+1.6*t*t*t)+0.9*exp(-h*2.6));
+          // moonlight scattered by the air
+          if (uMoonI.x > 0.0) { float cm = clamp(dot(d,uMoon),-1.0,1.0), sep = degrees(acos(cm)); float f = 229087.0*(1.06+cm*cm)+pow(10.0,6.15-max(sep,2.5)/40.0)+2.2e6*exp(-sep*0.55)+4.0e5*exp(-sep*0.13); c += f*uMoonI.x*uMoonI.y*(1.0-pow(10.0,-0.0688*X))*mix(vec3(0.74,0.94,1.34),vec3(1.0),exp(-sep*0.05)); }
+          // twilight: blue overhead, a yellow to red band where the Sun is, and the Earth's shadow opposite
+          if (uTwi > 0.01) { float up = clamp((uSun.y*57.3+18.0)/16.0,0.0,1.1), side = az*0.5+0.5; vec3 blue = vec3(0.42,0.86,1.75)*(1.0+1.1*exp(-h*3.0)), glow = mix(vec3(3.2,1.05,0.35),vec3(2.7,1.7,0.8),up)*exp(-h*mix(11.0,5.0,up))*pow(side,mix(5.0,2.2,up))*mix(16.0,5.0,up);
+            vec3 belt = vec3(1.5,0.85,1.0)*exp(-pow((h-0.16)/0.09,2.0))*pow(1.0-side,2.0)*1.4*smoothstep(0.55,0.95,up); c += uTwi*(blue+glow+belt)*mix(1.0,0.6,(1.0-side)*exp(-h*9.0)); }
           vec3 e = uInv*d; vec2 uv = vec2(fract(0.5-atan(e.y,e.x)/6.2831853), asin(clamp(e.z,-1.0,1.0))/3.14159265+0.5);
           vec3 mw = textureLod(tMW,uv,0.0).rgb; mw = max(mw-vec3(0.028),0.0); float l = dot(mw,vec3(0.33));
-          mw = mix(vec3(l),mw,0.75)*(0.35+2.4*l);
-          c += mw*uMilky*vec3(0.92,0.98,1.12)*exp(-0.16*min(X-0.93,12.0))*uDark;
-          c = mix(vec3(0.004,0.005,0.007)*uSky, c, smoothstep(-0.05,0.0,d.y));
+          mw = mix(vec3(l),mw,0.75)*(0.35+2.4*l); c *= uSky; c += mw*uMilky*vec3(0.92,0.98,1.12)*exp(-0.16*min(X-1.0,8.0));
+          c = mix(vec3(30.0), c, smoothstep(-0.05,0.0,d.y))*uGain; c = clamp(c, 0.0, 60.0);
           gl_FragColor = vec4(c,1.0);
         }`,
     });
@@ -217,14 +220,14 @@ export class Sky {
     for (const s of this.eph.satellites) put(s.dir, s.mag, 0, [1, 0.97, 0.9]);
     this.planetPts.geometry.setDrawRange(0, k); for (const a of ['position', 'aMag', 'aCol']) this.planetPts.geometry.attributes[a].needsUpdate = true;
     const u = this.domeMat.uniforms, moon = this.eph.bodies.get('Moon')!;
-    this.eph.toWorld(moon.dir, u.uMoon.value); u.uMoonI.value = this.moonlight;
+    this.eph.toWorld(moon.dir, u.uMoon.value); const L = this.light = nightLight(this.eph.sunAlt, Math.asin(THREE.MathUtils.clamp(u.uMoon.value.y, -1, 1)) / DEG, moon.phase, this.lamps); u.uMoonI.value.set(L.moonI, 10 ** (-0.4 * 0.172 * L.moonX)); u.uTown.value = L.town; u.uTwi.value = L.twilight; u.uSun.value.copy(this.eph.sun); u.uGain.value = eyeGain(L.total);
     u.uInv.value.setFromMatrix4(this.eph.rot).transpose();
-    u.uTwi.value = THREE.MathUtils.clamp((this.eph.sunAlt + 17) / 12, 0, 1.5) ** 2;
     this.starMat.uniforms.uMoon.value.set(moon.dir.x, moon.dir.y, moon.dir.z, Math.cos(moon.radius));
-    this.starMat.uniforms.uMoonWash.value = this.moonlight * 0.8;
+    this.starMat.uniforms.uMoonWash.value = Math.min(1, L.moonlight * 2);
   }
-  /** 0..1 strength of moonlight in the yard. */
-  get moonlight() { const m = this.eph.bodies.get('Moon')!; const alt = this.eph.toWorld(m.dir).y; return THREE.MathUtils.smoothstep(alt, -0.03, 0.35) * Math.pow(m.phase, 1.25); }
+  light: NightLight = nightLight(-40, -10, 0); /** stray light in the yard, 0..1 */ lamps = 0;
+  /** Moonlight on the ground, 0 to 1, evened out the way eyes do it: a half Moon gives a tenth of a full Moon's light but looks about a third as bright. */
+  get moonlight() { return Math.min(1, this.light.moonlight ** 0.5); }
   moonDir(out = new THREE.Vector3()) { return this.eph.toWorld(this.eph.bodies.get('Moon')!.dir, out); }
 
   /** Sets exposure and optics for whichever camera renders next. */
@@ -235,7 +238,7 @@ export class Sky {
     const s = this.starMat.uniforms;
     s.uPpr.value = v.pxPerRad; s.uCol.value.set(v.mirrorX ?? 0, v.mirrorY ?? 0); s.uLimit.value = v.limit; s.uGain.value = v.starGain; s.uGamma.value = v.gamma; s.uPsf.value = v.psf; s.uHalo.value = v.halo; s.uDefocus.value = v.defocus; s.uObs.value = v.obstruction;
     s.uSpikes.value = v.spikes; s.uJitter.value = v.jitter; s.uBaht.value = v.bahtinov; s.uShift.value = v.focusShift; s.uTwinkle.value = v.twinkle; s.uRes.value.set(w, h);
-    const d = this.domeMat.uniforms; d.uSky.value = v.sky; d.uMilky.value = v.milky; d.uDark.value = v.dark;
+    const d = this.domeMat.uniforms; d.uSky.value = v.sky; d.uMilky.value = v.milky; d.uGain.value = eyeGain(this.light.total) * v.dark;
     this.deep.gain.value = v.deep; this.deep.uhc.value = v.uhc; this.deep.colour.value = v.colour; this.bodies.gain.value = v.planet; this.bodies.moonGain.value = v.moon; this.bodies.show(v.pxPerRad, this.eph);
     if (dir) this.updateFaint(dir, fieldDeg, v.limit); else this.faint.geometry.setDrawRange(0, 0), this.faintKey = '';
   }

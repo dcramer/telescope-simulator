@@ -4,6 +4,7 @@ import { rng, fbm, lerp } from '../core/noise';
 import { recipes, type Surface } from '../core/surfaces';
 import { Grass, Trees, wind } from './plants';
 import { type Seg, House, HOUSE, LIGHTS, type LightId } from './house';
+import { EYE, seen, type NightLight } from '../sky/light';
 
 export interface Box2 { x0: number; x1: number; z0: number; z1: number; y0?: number; y1?: number }
 export const PAD = 2.3; // half-width of the paved observing pad
@@ -236,10 +237,10 @@ export class Yard {
   get litNames() { const o = (Object.keys(LIGHTS) as LightId[]).filter((id) => this.on[id]).map((id) => LIGHTS[id].name); if (this.shed === 2) o.push('white light in the shed'); return o; }
   setLights(on: Partial<Record<LightId, 0 | 1>>) { for (const id of Object.keys(LIGHTS) as LightId[]) this.on[id] = on[id] ?? 0; }
 
-  update(dt: number, time: number, moonDir: THREE.Vector3, moonlight: number) {
+  update(dt: number, time: number, moonDir: THREE.Vector3, moonlight: number, night: NightLight) {
     wind.value = time;
     const L = this.now, e = 1 - Math.exp(-dt * 9); for (const id of Object.keys(LIGHTS) as LightId[]) L[id] += (this.on[id] - L[id]) * e; this.house.update(dt, L); L.lamp += ((this.shed === 2 ? 1 : 0) - L.lamp) * e; L.red += ((this.shed === 1 ? 1 : 0) - L.red) * e; L.flood += (this.on.flood - L.flood) * (1 - Math.exp(-dt * 25));
-    this.moon.position.copy(moonDir).multiplyScalar(40); this.moon.intensity = moonlight * 2.1; this.hemi.intensity = 0.13 + moonlight * 0.24;
+    this.moon.position.copy(moonDir).multiplyScalar(40); this.moon.intensity = moonlight * 2.9; { const L = seen(night.total); this.hemi.intensity = 0.16 * Math.min(L / EYE.base, 2.4) + 3 * L; } { const t = night.twilight / night.total, w = night.town / night.total; this.hemi.color.setRGB(0.36 + 0.3 * w, 0.5 + 0.06 * w - 0.02 * t, 0.86 - 0.32 * w + 0.1 * t); }
     for (const l of this.porch) l.intensity = 15 * L.porch; this.room.intensity = 20 * L.living; this.spill.intensity = 13 * L.kitchen; for (const l of this.strings) l.intensity = 13 * L.strings;
     this.lamp.color.setRGB(1, lerp(0.86, 0.045, L.red / (L.red + L.lamp + 1e-4)), lerp(0.7, 0.012, L.red / (L.red + L.lamp + 1e-4))); this.lampFill.color.copy(this.lamp.color); this.lamp.intensity = 15 * L.lamp + 13 * L.red; this.lampFill.intensity = 3 * L.lamp + 4.5 * L.red; this.flood.intensity = 260 * L.flood;
     this.mBulb.color.setRGB(9, 4.6, 1.7).multiplyScalar(0.003 + L.strings); this.mSconce.color.setRGB(10, 6, 2.6).multiplyScalar(0.003 + L.porch); this.mLamp.color.setRGB(9, 8, 6.4).multiplyScalar(0.004 + L.lamp); this.mStrip.color.setRGB(5.5, 0.16, 0.05).multiplyScalar(0.01 + L.red); this.mFlood.color.setRGB(30, 32, 36).multiplyScalar(0.001 + L.flood);

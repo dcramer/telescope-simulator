@@ -24,6 +24,8 @@ Design: `docs/GAME_DESIGN.md`. Feedback and to-dos: `docs/FEEDBACK.md`.
 | `src/gear/specs.ts`, `rig.ts`, `models.ts` | Real gear figures, balance and assembly rules, 3D models |
 | `src/sky/ephem.ts`, `light.ts`, `sky.ts` | Place, date and positions; how dark it is; drawing the sky |
 | `src/sky/deepsky.ts`, `catalog.ts` | Nebulae and galaxies; the list of targets |
+| `src/sky/stars.ts`, `speckle.ts` | Real stars, loaded in tiles; how a star looks at high power |
+| `src/game/body.ts` | Your body and arms: one model with bones |
 | `src/world/yard.ts`, `house.ts`, `plants.ts`, `traced.ts` | Yard, house, plants, and light traced ahead of time |
 | `src/core/pipeline.ts`, `optics.ts` | Picture effects and reflections; the view through the telescope |
 
@@ -50,6 +52,7 @@ Design: `docs/GAME_DESIGN.md`. Feedback and to-dos: `docs/FEEDBACK.md`.
 - Work out the sky and time from `SITE` and the date. Never hard-code a position.
 - `nightLight()` in `light.ts` is the only source of how bright the night is.
 - A material with its own `onBeforeCompile` must also call `traced()`, or it misses the traced light.
+- The game only loads its own files. Never call another service while it runs. `tools/build-sky.py` turns public surveys into those files.
 - Use only assets whose licence allows it, and credit each one in `CREDITS.md` or `docs/AUDIO_CREDITS.md`.
 - The repo is public. Never commit secrets, private email addresses, machine names or home folder paths.
 

@@ -87,7 +87,8 @@ export class Sky {
             for (int i=-1;i<=1;i++) { float a = float(i)*0.36; vec2 d = vec2(cos(a),sin(a)), n = vec2(-d.y,d.x); float off = i==0 ? uShift : 0.0;
               float e = dot(q,n)-off, t = abs(dot(q,d)); I += 0.55*exp(-e*e/(2.0*w*w))*exp(-t/L)*(0.72+0.28*cos(t*0.9)); }
           } else if (vSpk > 0.0) { vec2 a = abs(q); I += (1.0-k)*0.16*(exp(-a.x*a.x*0.9-a.y/(vSpk*2.2+0.1))+exp(-a.y*a.y*0.9-a.x/(vSpk*2.2+0.1))); }
-          gl_FragColor = vec4(vC*vI*(I+J*(1.0-k))*smoothstep(size*0.5,size*0.5-1.5,r),1.0);
+          J = 0.17*log2(1.0+vI*J*4.0)*(1.0-k); // your eye evens out a bright star enough to show the specks inside it
+          gl_FragColor = vec4((vC*vI*I+mix(vC,vec3(1.0),0.55*smoothstep(0.7,1.5,J.g))*J)*smoothstep(size*0.5,size*0.5-1.5,r),1.0);
         }`,
     });
     this.domeMat = new THREE.ShaderMaterial({

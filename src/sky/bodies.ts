@@ -42,17 +42,17 @@ export class Bodies {
           float hit(vec3 o, vec3 v, float s){ vec3 a=sq(o), b=sq(v); float bb=dot(b,b), ab=dot(a,b), D=ab*ab-bb*(dot(a,a)-1.0); return D<0.0 ? -1e3 : (-ab+s*sqrt(D))/bb; }
           // the finest detail that gets through the air and the telescope picks the sharpness of the map. w is its width in dots for a full turn
           float lod(float w, float aa){ return log2(max(1.0, max(uFine*0.7, aa)*w/6.2831853)); }
-          vec4 ringAt(float r){ return r < 1.236 || r > 2.327 ? vec4(0.0) : texture2D(tRing, vec2((r-1.236)/1.091,0.5)); }
+          vec4 ringAt(float r){ float w = max(uFine*0.6,0.002); return textureLod(tRing, vec2(clamp((r-1.236)/1.091,0.001,0.999),0.5), log2(max(1.0,w*1877.0)))*smoothstep(1.236-w,1.236+w,r)*(1.0-smoothstep(2.327-w,2.327+w,r)); }
           float dsl(float s){ float t=(s*255.0-127.5)/127.5; return sign(t)*t*t*0.8; }
           float ringTau(float r){ return ringAt(r).a; }
           void main(){
-            vec2 q = vP; float aa = max(fwidth(q.x), 1e-4);
+            vec2 q = vP; float aa = max(max(fwidth(q.x), uFine*0.55), 1e-4);
             vec3 o = vec3(q,0.0), V=vec3(0,0,1);
             // distance to limb, softened over a pixel
             float z = hit(o,V,1.0); float lim = length(sq(vec3(q,0.0)) - V*dot(sq(vec3(q,0.0)),V));
             float edge = z > -1e2 ? 1.0 : 0.0;
             #if KIND == 0 || KIND >= 3
-              edge = 1.0 - smoothstep(1.0-aa*1.4, 1.0+aa*0.2, length(q)); if (length(q) > 0.9995) q *= 0.9995/length(q);
+              edge = 1.0 - smoothstep(1.0-aa*1.2, 1.0+aa*0.4, length(q)); if (length(q) > 0.9995) q *= 0.9995/length(q);
               z = sqrt(max(0.0,1.0-dot(q,q)));
             #endif
             vec3 p = vec3(q,z), s = sq(p), N = normalize(sq(s));
@@ -75,12 +75,12 @@ export class Bodies {
             #elif KIND == 1
               c = textureLod(tC, vec2(lon/(2.0*PI)+0.5-0.3042, lat/PI+0.5), lod(3072.0,aa)).rgb; c = mix(vec3(dot(c,vec3(0.3,0.55,0.15))), c, 0.85)*1.25; // spacecraft map, with the Great Red Spot at its longitude
               c *= pow(max(mu0,0.0),0.72)*0.95;
-              edge *= smoothstep(0.0,0.16,N.z);
+              edge *= smoothstep(0.0,0.16+uFine*1.5,N.z);
             #elif KIND == 2
               c = textureLod(tC, vec2(lon/(2.0*PI)+0.5, lat/PI+0.5), lod(1024.0,aa)).rgb*1.12;
               c *= pow(max(mu0,0.0),0.7)*0.8;
               if (edge > 0.5) { float t = -dot(p,uPole)/dot(uSun,uPole); if (t>0.0) c *= 1.0-0.85*ringTau(length(p+uSun*t)); }
-              edge *= smoothstep(0.0,0.14,N.z);
+              edge *= smoothstep(0.0,0.14+uFine*1.5,N.z);
               float zr = -dot(vec3(q,0.0),uPole)/(abs(uPole.z)<1e-4?1e-4:uPole.z); vec3 rp = vec3(q,zr); float tau = ringTau(length(rp));
               if (tau > 0.0 && (edge < 0.01 || zr > z)) {
                 float sh = hit(rp,uSun,1.0) > 0.0 ? 0.04 : 1.0;
@@ -89,7 +89,7 @@ export class Bodies {
               } else c *= edge;
               c /= max(edge,1e-3);
             #elif KIND == 3
-              c = textureLod(tC, vec2(lon/(2.0*PI)+0.5, lat/PI+0.5), lod(2048.0,aa)).rgb*1.5;
+              c = textureLod(tC, vec2(lon/(2.0*PI)+0.5, lat/PI+0.5), lod(2048.0,aa)).rgb; c = mix(vec3(dot(c,vec3(0.4,0.5,0.1))), c, 0.62)*vec3(1.75,1.7,1.45);
               c *= pow(max(mu0,0.0),0.6)*0.95;
             #elif KIND == 4
               c = vec3(1.0,0.97,0.88)*pow(max(mu0,0.0),0.6)*1.6;

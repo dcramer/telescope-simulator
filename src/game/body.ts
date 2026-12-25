@@ -35,7 +35,8 @@ export class Body {
     model.traverse((o) => { const s = o as THREE.Mesh; if (!s.isMesh) return; s.frustumCulled = false; s.castShadow = true; const head = s.name.startsWith('head');
       // your head only casts a shadow: you look out from inside it
       if (head) { s.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); return; }
-      s.receiveShadow = true; const mat = s.material as THREE.MeshStandardMaterial; mat.onBeforeCompile = (sh) => traced(sh); mat.metalness = 0; mat.roughness = 0.82; if (mat.map) mat.map.anisotropy = 8; if (mat.normalMap) mat.normalMap.anisotropy = 8; });
+      s.receiveShadow = true; const mat = s.material as THREE.MeshStandardMaterial; mat.onBeforeCompile = (sh) => { traced(sh); // the hood behind your neck would fill the view when you look down, so it only shows in your shadow
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTall = position.y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTall;').replace('#include <clipping_planes_fragment>', 'if (vTall > 1.455) discard;\n#include <clipping_planes_fragment>'); }; mat.side = THREE.DoubleSide; mat.metalness = 0; mat.roughness = 0.82; if (mat.map) mat.map.anisotropy = 8; if (mat.normalMap) mat.normalMap.anisotropy = 8; });
     this.group.add(model); this.group.scale.setScalar(SIZE);
   }
   /** Where something worn on the left forearm hangs: the wrist at the origin, the back of the arm up, the elbow along +Z. */
@@ -50,7 +51,7 @@ export class Body {
     this.yaw += wrap(yaw - this.yaw) * (1 - Math.exp(-dt * 9)); const v = eye.clone().sub(this.last).setY(0).divideScalar(Math.max(dt, 1e-3)); this.last.copy(eye); this.speed.lerp(v, 1 - Math.exp(-dt * 12));
     const q = Q().setFromAxisAngle(Y, this.yaw), turn = Q().setFromAxisAngle(Y, this.yaw + Math.PI), back = V(0, 0, 1).applyQuaternion(q), side = V(1).applyQuaternion(q), down = Math.max(0, -pitch), high = eye.y - ground;
     // the spine: hips far enough back for your height, a straight lean, and a little more bend higher up
-    const neck = eye.clone().addScaledVector(back, 0.095 + 0.05 * down).add(V(0, -0.155 - 0.012 * down, 0)).add(this.lean), hipY = ground + (sit ? sit + 0.1 : THREE.MathUtils.clamp(high - 0.745, 0.34, m(0.895) - 0.008)), dy = THREE.MathUtils.clamp((neck.y - hipY) / CHAIN, 0.15, 0.999), tilt = Math.min(1.1, Math.acos(dy)) + 0.05 * down;
+    const neck = eye.clone().addScaledVector(back, 0.1 + 0.15 * Math.min(1, down * 1.5)).add(V(0, -0.16 - 0.05 * Math.min(1, down * 1.5), 0)).add(this.lean), hipY = ground + (sit ? sit + 0.1 : THREE.MathUtils.clamp(high - 0.745, 0.34, m(0.895) - 0.008)), dy = THREE.MathUtils.clamp((neck.y - hipY) / CHAIN, 0.15, 0.999), tilt = Math.min(1.1, Math.acos(dy)) + 0.05 * down;
     this.group.position.set(0, 0, 0); this.group.quaternion.copy(turn); for (const n in this.bones) { this.bones[n].quaternion.copy(this.own[n]); this.bones[n].position.copy(this.at[n]); } this.group.updateMatrixWorld(true);
     const bow = (n: string, a: number) => this.set(n, Q().setFromAxisAngle(side, -a).multiply(turn).multiply(this.rest[n])); bow('Pelvis', tilt * 0.7 - 0.02); bow('Spine', tilt * 0.85); bow('Spine1', tilt); bow('Spine2', tilt * 1.15); bow('Neck', tilt * 1.2 + 0.1); bow('Head', tilt * 0.5 + down * 0.6); for (const n of ['LClavicle', 'RClavicle']) { this.bones[n].updateMatrixWorld(true); }
     this.group.position.copy(neck).sub(this.where('Neck')); this.group.updateMatrixWorld(true);

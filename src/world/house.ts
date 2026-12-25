@@ -1,3 +1,4 @@
+import { pane } from './traced';
 import * as THREE from 'three';
 import { Kit, box, canvasTex, cyl, metricUV, rbox, tube, turned } from '../core/kit';
 import { rng } from '../core/noise';
@@ -98,7 +99,7 @@ export class House {
   }
   private shell(k: Kit, side: THREE.Material, trim: THREE.Material) {
     const { x0, x1, z0, z1 } = HOUSE, top = 3.45, d = T - 0.02; this.skin(k, side, '+z', z1 - d, x0, x1, 0.3, top, SOUTH, 1.1, d); this.skin(k, side, '-z', z0 + d, x0, x1, 0.3, top, NORTH, 1.1, d); this.skin(k, side, '+x', x1 - d, z0, z1, 0.3, top, [], 1.1, d); this.skin(k, side, '-x', x0 + d, z0, z1, 0.3, top, [], 1.1, d);
-    const glass = new THREE.MeshStandardMaterial({ color: 0x223040, roughness: 0.04, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
+    const glass = pane();
     const win = ([a, b, y0, y1]: Hole, z: number, s: number) => { const w = b - a, h = y1 - y0, x = (a + b) / 2, y = (y0 + y1) / 2;
       for (const t of [-1, 1]) { k.add(trim, rbox(0.1, h + 0.2, T + 0.09), x + t * (w / 2 + 0.03), y, z - s * T / 2 + s * 0.02); k.add(trim, rbox(w + 0.26, 0.1, T + 0.1), x, y + t * (h / 2 + 0.03), z - s * T / 2 + s * 0.02); }
       k.add(trim, box(0.035, h, 0.045), x, y, z - s * 0.07); k.add(trim, box(w, 0.035, 0.045), x, y, z - s * 0.07); k.add(glass, new THREE.PlaneGeometry(w, h), x, y, z - s * 0.08); };
@@ -215,7 +216,7 @@ export class House {
   }
 
   private doors() {
-    const w = (DOOR.x1 - DOOR.x0) / 2 - 0.012, h = DOOR.y1 - F - 0.03, glass = new THREE.MeshStandardMaterial({ color: 0x223040, roughness: 0.04, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }), wm = new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: 0.5 }), dk = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.4, metalness: 0.5 });
+    const w = (DOOR.x1 - DOOR.x0) / 2 - 0.012, h = DOOR.y1 - F - 0.03, glass = pane(), wm = new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: 0.5 }), dk = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.4, metalness: 0.5 });
     for (const s of [-1, 1]) { const g = new THREE.Group(), k = new Kit(), q = -s; for (const [M, z] of [[wm, 0.0115], [this.m('living', 'white'), -0.0115]] as [THREE.Material, number][]) { for (const x of [0.05, w - 0.05]) k.add(M, rbox(0.1, h, 0.023, 0.003), q * x, h / 2, z); k.add(M, rbox(w, 0.22, 0.023, 0.003), q * w / 2, 0.11, z); k.add(M, rbox(w, 0.1, 0.023, 0.003), q * w / 2, h - 0.05, z); for (const y of [0.85, 1.48]) k.add(M, box(w - 0.18, 0.024, 0.016), q * w / 2, y, z * 0.7); k.add(M, box(0.024, h - 0.3, 0.016), q * w / 2, h / 2 + 0.05, z * 0.7); } k.add(glass, new THREE.PlaneGeometry(w - 0.18, h - 0.32), q * w / 2, h / 2 + 0.06, 0); for (const z of [-1, 1]) { k.add(dk, rbox(0.035, 0.2, 0.01), q * (w - 0.05), 1.0, z * 0.028); k.add(dk, rbox(0.12, 0.016, 0.016, 0.005), q * (w - 0.09), 1.03, z * 0.06); k.add(dk, cyl(0.008, 0.008, 0.04, 10), q * (w - 0.045), 1.03, z * 0.045, [Math.PI / 2, 0, 0]); }
       g.add(k.build()); g.position.set(s < 0 ? DOOR.x0 + 0.004 : DOOR.x1 - 0.004, F + 0.015, -10.09); this.group.add(g); this.leaves.push(g); this.doorObjs.push(g); }
   }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTex } from '../core/kit';
 import { fbm, rng } from '../core/noise';
+import { LAWN, traced } from './traced';
 
 export const wind = { value: 0 };
 const WIND = /* glsl */ `uniform float uTime; vec2 gust(vec2 p){ float g = sin(p.x*0.35+uTime*0.9)+sin(p.y*0.27+uTime*0.7+p.x*0.1); return vec2(g*0.5+0.3*sin(uTime*2.3+p.x*2.1+p.y*1.3), 0.4*sin(uTime*1.7+p.y*1.9+p.x)); }`;
@@ -16,13 +17,14 @@ export class Grass {
     const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, color: 0xffffff });
     mat.onBeforeCompile = (s) => {
       s.uniforms.uTime = wind; s.uniforms.uEyeG = this.eye;
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aA; attribute vec4 aB; uniform vec3 uEyeG; varying vec3 vG; varying float vTip; ${WIND}`)
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aA; attribute vec4 aB; uniform vec3 uEyeG; varying vec3 vG; varying float vTip; ${WIND} ${LAWN}`)
         .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normalize(vec3(sin(aA.z)*0.2*position.x + 0.08*sin(aB.x*40.0), 1.0, cos(aA.z)*0.2*position.x));`)
         .replace('#include <begin_vertex>', `float t = position.y, far = distance(aA.xy, uEyeG.xz), fat = 1.0+clamp((far-1.5)*0.32,0.0,3.4); vTip = t; vec2 dir = vec2(cos(aA.z), sin(aA.z)); vec2 g = gust(aA.xy)*0.035*aA.w*12.0;
           vec3 transformed = vec3(aA.x,0.0,aA.y) + vec3(dir.x,0.0,dir.y)*position.x*aB.y*fat + vec3(0.0,t*aA.w,0.0);
           vec2 lean = vec2(-dir.y,dir.x)*aB.z*aA.w + g*0.3; transformed.xz += lean*t*t; transformed.y -= length(lean)*0.35*t*t;
-          vec3 tip = mix(vec3(0.115,0.205,0.052),vec3(0.19,0.24,0.08),aB.x); tip *= 0.85+0.3*fract(aB.y*91731.0); vG = mix(vec3(0.05,0.078,0.022), tip, smoothstep(0.0,0.7,t)); vG = mix(vG, vec3(0.082,0.142,0.038), smoothstep(3.0,14.0,far)*0.75);`);
+          vec3 tip = mix(vec3(0.115,0.205,0.052),vec3(0.19,0.24,0.08),aB.x); tip *= 0.85+0.3*fract(aB.y*91731.0); vG = mix(vec3(0.05,0.078,0.022), tip, smoothstep(0.0,0.7,t)); vG = mix(vG, vec3(0.082,0.142,0.038), smoothstep(3.0,14.0,far)*0.75); vG *= lawnTone(aA.xy);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <color_fragment>', 'diffuseColor.rgb *= vG;').replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // blades light the same from both sides
+      traced(s);
     };
     const r = rng(5), S = 2, per = 1500;
     for (let cx = x0; cx < x1; cx += S) for (let cz = z0; cz < z1; cz += S) {
@@ -51,6 +53,7 @@ function sway(mat: THREE.Material, amp: number) {
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse += reflectedLight.indirectDiffuse*0.35;');
     s.uniforms.uTime = wind; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WIND}`)
       .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nmvPosition = instanceMatrix*mvPosition;\n#endif\nvec2 gg = gust(mvPosition.xz*0.6+mvPosition.y); mvPosition.xz += gg*${amp.toFixed(3)}*uv.y;\nmvPosition = modelViewMatrix*mvPosition; gl_Position = projectionMatrix*mvPosition;`);
+    traced(s);
   };
 }
 const leafTex = () => canvasTex(256, 256, (c) => {

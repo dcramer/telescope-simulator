@@ -9,6 +9,7 @@ import { TARGETS, type Target } from '../sky/catalog';
 import { Ephemeris, POLE, SIDEREAL, vec } from '../sky/ephem';
 import { SHED, TABLE, Yard } from '../world/yard';
 import { HOUSE, LIGHTS } from '../world/house';
+import { loadTraced } from '../world/traced';
 import { EYE, seen } from '../sky/light';
 import { Rig, buildPart, type Model } from '../gear/rig';
 import { mats } from '../gear/materials';
@@ -60,7 +61,7 @@ export class Game {
     this.r.autoClear = false; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.shadowMap.autoUpdate = false; this.r.domElement.className = 'view'; document.body.prepend(this.r.domElement); this.resize(); addEventListener('resize', () => this.resize());
     const breathe = () => new Promise((r) => setTimeout(r, 20));
     step('Loading the stars', 0.1); await breathe(); const base = import.meta.env.BASE_URL + 'data/'; await this.sky.load(base, await loadSkyTextures(base)); this.sky.addTo(this.scene);
-    step('Loading the yard', 0.45); await breathe(); this.yard.build(base); this.yard.poster(this.sky.names, this.sky.chart.geometry.attributes.position as THREE.BufferAttribute); this.crates(); this.scene.add(this.yard.group);
+    step('Loading the yard', 0.45); await breathe(); this.yard.build(base); await loadTraced(base); this.yard.poster(this.sky.names, this.sky.chart.geometry.attributes.position as THREE.BufferAttribute); this.crates(); this.scene.add(this.yard.group);
     step('Loading the telescopes', 0.75); await breathe(); for (const p of PARTS) { this.models[p.id] = buildPart(p.id); this.models[p.id].group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) (m.geometry as any).computeBoundsTree?.(); }); await (p.kind === 'scope' ? breathe() : 0); }
     this.rig = new Rig(this.models); this.rig.root.position.y = 0.035; this.scene.add(this.rig.root); this.arms = new Arms(); this.cam.add(this.arms.group); this.pen.visible = false; this.scene.add(this.pen, this.red, this.red.target); this.layout(); this.board(); this.lights(); this.input(); this.setNight(this.night.id); this.refreshEnv();
     step('Almost ready', 0.95); await breathe(); await this.phys.load(this.yard.colliders.filter((c) => c.x0 < 900), this.yard.floors()); this.phys.onHit = (h) => this.landed(h); for (const p of PARTS) this.phys.shape(p.id, this.models[p.id].group); this.titleScene(); this.r.compile(this.scene, this.cam); step('', 1);

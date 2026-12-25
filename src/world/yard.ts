@@ -1,3 +1,4 @@
+import { damp, lawnSoil, light } from './traced';
 import * as THREE from 'three';
 import { Kit, box, canvasTex, cyl, metricUV, rbox, tube, turned } from '../core/kit';
 import { rng, fbm, lerp } from '../core/noise';
@@ -18,7 +19,7 @@ export class Yard {
   colliders: Box2[] = []; doors: Seg[] = [];
   grass!: Grass;
   moon = new THREE.DirectionalLight(0xb9ccff, 0); private hemi = new THREE.HemisphereLight(0x5f7fb8, 0x1c1a16, 0.1);
-  private porch: THREE.PointLight[] = []; private room!: THREE.SpotLight; private strings: THREE.PointLight[] = [];
+  porch: THREE.PointLight[] = []; private room!: THREE.SpotLight; strings: THREE.PointLight[] = [];
   lamp = new THREE.SpotLight(0xffd9ac, 0, 7, 0.95, 0.7, 1.6); private lampFill = new THREE.PointLight(0xffd9ac, 0, 6, 1.8);
   private flood = new THREE.SpotLight(0xe8f0ff, 0, 60, 0.5, 0.5, 1.1);
   private mBulb = new THREE.MeshBasicMaterial({ color: 0xffc27a }); private mSconce = new THREE.MeshBasicMaterial({ color: 0xffd6a0 }); private mLamp = new THREE.MeshBasicMaterial({ color: 0xffe0b0 }); private mStrip = new THREE.MeshBasicMaterial({ color: 0xff2200 }); private mFlood = new THREE.MeshBasicMaterial({ color: 0xffffff }); private mEmber = new THREE.MeshBasicMaterial({ color: 0xff5a1e }); private mMast = new THREE.MeshBasicMaterial({ color: 0xff2211 }); private mNeighbour!: THREE.MeshBasicMaterial;
@@ -44,12 +45,12 @@ export class Yard {
   build(base: string) {
     const lawn = recipes.lawn(), pav = recipes.pavers(), conc = recipes.concrete(), bark = recipes.bark();
     const deckS = recipes.planks(7, [0.29, 0.22, 0.16], [0.42, 0.33, 0.25]), fenceS = recipes.planks(5, [0.27, 0.22, 0.18], [0.4, 0.34, 0.28], 0.02), sidingS = recipes.siding(), roofS = recipes.shingles();
-    const mPave = std(pav), mConc = std(conc), mDeck = std(deckS), mFence = std(fenceS), mSide = std(sidingS), mRoof = std(roofS), mBark = std(bark), mTrim = std(null, { color: 0xc9c6bd, roughness: 0.6 }), mDark = std(null, { color: 0x15171a, roughness: 0.45, metalness: 0.5 });
-    const mStone = std(conc, { color: 0x9a948c }), mGreen = std(null, { color: 0x1d3a2c, roughness: 0.55 }), mSoil = std(lawn, { color: 0x6b5140 }), mTerr = std(conc, { color: 0xb0623f });
+    const mPave = damp(std(pav), 0.92), mConc = std(conc), mDeck = damp(std(deckS), 0.6), mFence = std(fenceS), mSide = std(sidingS), mRoof = std(roofS), mBark = std(bark), mTrim = std(null, { color: 0xc9c6bd, roughness: 0.6 }), mDark = std(null, { color: 0x15171a, roughness: 0.45, metalness: 0.5 });
+    const mStone = damp(std(conc, { color: 0x9a948c }), 0.85), mGreen = std(null, { color: 0x1d3a2c, roughness: 0.55 }), mSoil = std(lawn, { color: 0x6b5140 }), mTerr = std(conc, { color: 0xb0623f });
 
     // ground: lawn texture out to the fence, then rolling dark fields to the horizon
     lawn.map.repeat.set(30, 30); lawn.normalMap.repeat.set(30, 30); lawn.roughnessMap.repeat.set(30, 30);
-    const g = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), std(lawn)); g.receiveShadow = true; this.group.add(g);
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), lawnSoil(std(lawn))); g.receiveShadow = true; this.group.add(g);
     this.horizon();
 
     const k = new Kit();
@@ -240,9 +241,9 @@ export class Yard {
   update(dt: number, time: number, moonDir: THREE.Vector3, moonlight: number, night: NightLight) {
     wind.value = time;
     const L = this.now, e = 1 - Math.exp(-dt * 9); for (const id of Object.keys(LIGHTS) as LightId[]) L[id] += (this.on[id] - L[id]) * e; this.house.update(dt, L); L.lamp += ((this.shed === 2 ? 1 : 0) - L.lamp) * e; L.red += ((this.shed === 1 ? 1 : 0) - L.red) * e; L.flood += (this.on.flood - L.flood) * (1 - Math.exp(-dt * 25));
-    this.moon.position.copy(moonDir).multiplyScalar(40); this.moon.intensity = moonlight * 2.9; { const L = seen(night.total); this.hemi.intensity = 0.16 * Math.min(L / EYE.base, 2.4) + 3 * L; } { const t = night.twilight / night.total, w = night.town / night.total; this.hemi.color.setRGB(0.36 + 0.3 * w, 0.5 + 0.06 * w - 0.02 * t, 0.86 - 0.32 * w + 0.1 * t); }
+    this.moon.position.copy(moonDir).multiplyScalar(40); this.moon.intensity = moonlight * 2.9; { const L = seen(night.total); this.hemi.intensity = 0.24 * Math.min(L / EYE.base, 1.9) + 3 * L; } { const t = night.twilight / night.total, w = night.town / night.total; this.hemi.color.setRGB(0.36 + 0.3 * w, 0.5 + 0.06 * w - 0.02 * t, 0.86 - 0.32 * w + 0.1 * t); }
     for (const l of this.porch) l.intensity = 15 * L.porch; this.room.intensity = 20 * L.living; this.spill.intensity = 13 * L.kitchen; for (const l of this.strings) l.intensity = 13 * L.strings;
-    this.lamp.color.setRGB(1, lerp(0.86, 0.045, L.red / (L.red + L.lamp + 1e-4)), lerp(0.7, 0.012, L.red / (L.red + L.lamp + 1e-4))); this.lampFill.color.copy(this.lamp.color); this.lamp.intensity = 15 * L.lamp + 13 * L.red; this.lampFill.intensity = 3 * L.lamp + 4.5 * L.red; this.flood.intensity = 260 * L.flood;
+    this.lamp.color.setRGB(1, lerp(0.86, 0.045, L.red / (L.red + L.lamp + 1e-4)), lerp(0.7, 0.012, L.red / (L.red + L.lamp + 1e-4))); this.lampFill.color.copy(this.lamp.color); this.lamp.intensity = 15 * L.lamp + 13 * L.red; this.lampFill.intensity = light.uYardOn.value ? 0 : 3 * L.lamp + 4.5 * L.red; { const u = light.uYardLamp.value, put = (v: THREE.Vector3, l: THREE.Light, k: number) => v.set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * k); put(u[0], this.strings[0], 1.5); put(u[1], this.porch[0], 1.4); put(u[2], this.lamp, 1.5); light.uYardMoon.value.set(0.55, 0.72, 1).multiplyScalar(this.moon.intensity * Math.max(0, moonDir.y) * 0.13); } this.flood.intensity = 260 * L.flood;
     this.mBulb.color.setRGB(9, 4.6, 1.7).multiplyScalar(0.003 + L.strings); this.mSconce.color.setRGB(10, 6, 2.6).multiplyScalar(0.003 + L.porch); this.mLamp.color.setRGB(9, 8, 6.4).multiplyScalar(0.004 + L.lamp); this.mStrip.color.setRGB(5.5, 0.16, 0.05).multiplyScalar(0.01 + L.red); this.mFlood.color.setRGB(30, 32, 36).multiplyScalar(0.001 + L.flood);
     const f = 0.75 + 0.25 * Math.sin(time * 2.1) * Math.sin(time * 1.3 + 1); this.mEmber.color.setRGB(1.6 * f, 0.32 * f, 0.05); this.mMast.color.setRGB(9, 0.8, 0.4); this.mNeighbour.color.setRGB(0.7, 0.42, 0.18);
   }

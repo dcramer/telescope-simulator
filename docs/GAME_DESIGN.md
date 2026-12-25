@@ -53,7 +53,8 @@ Magnification, field of view and brightness all come from the real formulas, so 
 
 ### Handling gear
 
-Everything is carried by hand, one thing at a time, and goes back where it came from. There are no quick swaps.
+Everything is carried by hand, and you see your hands do it. Big tubes, mounts and tripods take both arms. Small things take one
+hand each. **Q** puts something down where you stand, and you can pick it up again. There are no quick swaps.
 
 - **The shed:** all the gear lives in a walk-in shed beside the pad. Tubes and the parts case are on the bench, weights under it,
   mounts on crates, tripods on the floor.
@@ -62,6 +63,9 @@ Everything is carried by hand, one thing at a time, and goes back where it came 
 - **The case:** eyepieces, Barlow, filters, diagonal and finders share one hard case with a foam cutout for each piece.
 - **Changing an eyepiece:** take the old one out, walk it back to the case, press it into its own cutout, pick up the next one,
   carry it over, fit it, refocus.
+- **Tools:** a headlamp and a red flashlight by the shed light switch, a compass, and a hand controller that hangs on the mount.
+  The laser pointer is always in your pocket.
+- **The whiteboard:** a list on the shed wall of what each telescope weighs, what it fits on and how much weight balances it.
 - **Taking things apart:** in reverse order. Eyepiece, diagonal and finder come off before the tube does.
 
 ## The house and its lights
@@ -80,7 +84,7 @@ light has a real switch that you walk up to and press.
 
 - **It adds up.** Every light left on brightens the sky and stops your eyes adapting, so faint stars and nebulae disappear.
 - **Being in a lit room counts as white light.** Step from it into a dark yard and you need about a minute to see properly again.
-- **It is your job.** The field notebook has a "Turn off the lights" step that names whatever is still on and explains why it
+- **It is your job.** The Field Guide has a "Turn off the lights" step that names whatever is still on and explains why it
   matters. Nothing stops you observing with the porch light on. You just see much less.
 
 ## Setting up
@@ -93,7 +97,8 @@ light has a real switch that you walk up to and press.
 | Tube, finder, diagonal, eyepiece | Click into place | No view, or nothing to aim with |
 | Balance | Both axes: weights for one, sliding the tube for the other | Motor strains and slips, and the scope swings when you let go |
 | Caps off | Remove the dust cap | A perfectly black view. Everyone does it once |
-| Polar align | Put Polaris on its mark in the polar scope | Targets drift |
+| Polar align | Turn the mount north with the compass, then put Polaris on its mark in the mount's own polar scope | Targets drift |
+| Hand controller | Centre one bright star, then choose from a list and the mount goes there | You find things by hand |
 | Align finder | Match finder and eyepiece on one object | You aim well and see nothing |
 
 The alt-az skips the weights, balance and polar steps. The Dobsonian is a base, a tube, a finder and an eyepiece.
@@ -107,6 +112,13 @@ at focus they snap to points. A coarse knob gets you close and a fine knob finis
 make a fixed X, and one that slides across as you turn the knob. When the middle spike sits exactly in the centre of the X, you
 are in focus. Then take the mask off. Leave it on and everything is dim and spiky until you notice.
 
+### Knocks and falls
+
+Things have mass and can fall. Walk into the tripod and the polar alignment is off. Run into a light telescope and it goes over
+and breaks into its parts, which you pick up. The heavy ones rock and stand. A tube on an unbalanced mount swings down and slams
+into the legs. A slam or a fall moves the finder, and moves the mirrors in the Dobsonian, the Newtonian and the two big
+Meridians. Stars then grow tails until you line the mirrors up again at the eyepiece. Nothing is ever broken for good.
+
 ### Weights and balance
 
 Every part has its real mass, and the mount swings under real torque. Nothing is balanced by magic.
@@ -116,7 +128,8 @@ Every part has its real mass, and the mount swings under real torque. Nothing is
 - **Declination (the tube):** slide the tube forward or back in its clamp until it stays level by itself.
 - **Order matters:** weights before tube going up, tube before weights coming down. Get it wrong and the heavy side drops.
 - **Everything counts:** a bigger eyepiece, a Barlow or a finder scope moves the balance point, so check again after swaps.
-- **How you test it:** loosen the clutch and watch. It drifts towards the heavy side, faster the further out you are.
+- **How you do it:** put enough weight on, unlock the mount, slide the weights and the tube until it stays level by itself, lock it.
+  The board gives a rough position. It does not have to be exact.
 - **What it affects:** a well-balanced mount tracks smoothly. A poor one tracks unevenly, and a bad one slips.
 
 ## Learning
@@ -129,7 +142,7 @@ Every part has its real mass, and the mount swings under real torque. Nothing is
 4. **Clusters and nebulae.** Lights off first, then dark adaptation and filters.
 5. **Free play.** Any gear, any date, no instructions.
 
-The field notebook always shows one next action, plus one line on *why*. It never blocks you.
+The Field Guide always shows one next action, plus one line on *why*. It never blocks you.
 
 ## Writing
 
@@ -141,21 +154,23 @@ The field notebook always shows one next action, plus one line on *why*. It neve
 
 ## No HUD
 
-The screen shows the yard and nothing else, with two exceptions: a thin outline on whatever you can use, and one line saying
-**Press E to pick up the tripod**. Everything else is a real object:
+The screen shows the yard and nothing else, with four small exceptions: a thin outline on whatever you can use, one line saying
+**Press E to pick up the tripod**, a tiny dot where you are pointing, and faint key hints in the bottom-left corner. Everything else is a real object:
 
 | You want to know | You look at |
 |---|---|
-| What to do next, what to look at, what you have seen | The field notebook, which you take out of your pocket |
+| What to do next, what to look at, what you have seen | The Field Guide, which you take out of your pocket |
+| What time is it? | The watch on your wrist |
+| Where is north? | The compass from the shed. Its star marks true north |
 | Is it level? | The bubble on the tripod |
 | Is it balanced? | Which way the scope swings |
 | Is it polar aligned? | The etched reticle in the polar scope |
 | Is it in focus? | The view itself, or the Bahtinov mask |
-| Where is my target? | A green laser pointer that follows your notebook page |
+| Where is my target? | A green laser pointer that follows your target |
 
 **Headlamp.** Off, red or white. Red lets you work without hurting your night vision. White lights the whole yard, but when it
-goes off your night vision is gone: the yard is darker, a faint afterimage hangs in the middle of your view and the dim stars and nebulae
-take about a minute to come back.
+goes off your night vision is gone: far fewer stars show, and they come back a few at a time over about a minute. Nothing on screen
+marks it. There is no fog, blur or flash.
 
 ## Looking
 
@@ -163,7 +178,22 @@ take about a minute to come back.
 - Views are flipped the way each design flips them: mirrored through a diagonal, upside down in a Newtonian, the 8x50 finder and the polar scope.
 - Focus makes rings out of stars. Air turbulence makes the planets shimmer.
 - Nebulae are grey smudges, as they are to the eye. Lean in to look harder.
-- Eyes adapt over about half a minute. Porch lights and the white headlamp undo it; red light does not.
+- Eyes adapt over about a minute. Porch lights and the white headlamp undo it; red light does not.
+
+## The night
+
+You start at dusk and it gets dark while you set up. The clock runs 12 times faster than real life while you walk about, and at real
+speed when you look through anything or work close to a hand-guided telescope. One number, `CLOCK` in `game.ts`, sets that. When the
+Sun is about to rise, the night ends and you see what you found.
+
+Everything is worked out from one place on Earth (`SITE` in `ephem.ts`) and the real date, so the sky turns as it really does.
+
+**How dark it is** comes from one figure: the brightness of the sky, added up from starlight, the glow of the town, the Moon (by phase
+and height, using the standard Krisciunas and Schaefer formula), twilight and any lamp left on. That figure decides the colour of the sky, how many stars show, whether you see
+the Milky Way, how nebulae look in the eyepiece, and how well you can see the yard. With no Moon the faintest star is about magnitude 6.
+Under a full Moon it is about 4, and the yard has sharp shadows.
+
+**Starting:** choose the time of year and the Moon, then start. Each choice is a real date. The lessons are in the Field Guide.
 
 ## Comedy, in small doses
 
@@ -171,12 +201,16 @@ The flop, the dust cap, carrying a 14" tube (you walk slower and grunt), and a n
 
 ## Look and sound
 
-Every object in the yard is built and textured in code. The sky uses real survey data: 119,625 catalogued stars, NASA's Milky Way map and NASA lunar terrain. Night is readable but dark, lit by a real Moon and by house lights you can turn off. Sound is generated: wind, crickets, clunks and motor whine.
+Every object in the yard is built and textured in code. The sky uses real survey data: 119,625 catalogued stars, NASA's Milky Way map and NASA lunar terrain. Night is readable but dark, lit by a real Moon and by house lights you can turn off. Most sounds are recordings. The motors are generated.
+
+Browsers cannot use a graphics card's ray tracing hardware, so light is traced in advance. `tools/bake-light.mjs` fires 128 rays from each of
+about 70,000 points in the yard and stores how much sky each point sees and how much lamplight bounces to it. Run it again after moving a lamp
+or anything big. Reflections on glass, metal and damp stone are traced live through the picture, so they only show things that are on screen.
 
 ## Scope
 
-**First version:** everything above, one house and yard, four chosen nights plus tonight's real sky.
-**Later:** astrophotography (camera, guiding, stacking), money and a gear shop, collimation, dew and cloud, more sites, southern sky, touch controls.
+**First version:** everything above, one house and yard, 12 real nights by season and Moon, four chosen nights and tonight's real sky.
+**Later:** watching the Sun with a solar filter, astrophotography (camera, guiding, stacking), money and a gear shop, dew and cloud, more sites, southern sky, touch controls.
 
 ## Technical
 

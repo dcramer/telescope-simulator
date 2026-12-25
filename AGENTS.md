@@ -57,4 +57,4 @@ Design: `docs/GAME_DESIGN.md`. Feedback and to-dos: `docs/FEEDBACK.md`.
 
 - Add every piece of feedback to `docs/FEEDBACK.md`, and mark it Done only once it is checked.
 - Update the design doc when behaviour changes.
-- Work on a branch and open a pull request.
+- Commit to `main` and push it. Do not open pull requests. Run the checks and look for private details first.

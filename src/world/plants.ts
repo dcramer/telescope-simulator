@@ -48,19 +48,25 @@ export class Grass {
   }
 }
 
-function sway(mat: THREE.Material, amp: number) {
+/** `round` lights a leaf as part of the whole crown, from a point this far up the tree, so a tree looks solid instead of like loose cards. */
+function sway(mat: THREE.Material, amp: number, round = false) {
   mat.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse += reflectedLight.indirectDiffuse*0.35;');
     s.uniforms.uTime = wind; s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${WIND}`)
       .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed,1.0);\n#ifdef USE_INSTANCING\nmvPosition = instanceMatrix*mvPosition;\n#endif\nvec2 gg = gust(mvPosition.xz*0.6+mvPosition.y); mvPosition.xz += gg*${amp.toFixed(3)}*uv.y;\nmvPosition = modelViewMatrix*mvPosition; gl_Position = projectionMatrix*mvPosition;`);
+    if (round) {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 crown;').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\ntransformedNormal = normalize(normalMatrix*mix(normalize(crown),normalize(mat3(instanceMatrix)*objectNormal),0.28));');
+      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+    }
     traced(s);
   };
+  if (round) mat.customProgramCacheKey = () => 'crown' + amp;
 }
 const leafTex = () => canvasTex(256, 256, (c) => {
   const r = rng(8); c.clearRect(0, 0, 256, 256);
   for (let i = 0; i < 60; i++) {
-    const a = r() * 6.28, d = Math.sqrt(r()) * 100, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 15 + r() * 14, g = 70 + r() * 70;
-    c.save(); c.translate(x, y); c.rotate(r() * 6.28); c.fillStyle = `rgb(${g * 0.62 | 0},${g | 0},${g * 0.32 | 0})`; c.beginPath(); c.moveTo(0, -l); c.quadraticCurveTo(l * 0.62, -l * 0.1, 0, l); c.quadraticCurveTo(-l * 0.62, -l * 0.1, 0, -l); c.fill();
+    const a = r() * 6.28, d = Math.sqrt(r()) * 100, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 13 + r() * 12, g = 58 + r() * 62;
+    c.save(); c.translate(x, y); c.rotate(r() * 6.28); c.fillStyle = `rgb(${g * (0.7 + r() * 0.16) | 0},${g | 0},${g * 0.46 | 0})`; c.beginPath(); c.moveTo(0, -l); c.quadraticCurveTo(l * 0.62, -l * 0.1, 0, l); c.quadraticCurveTo(-l * 0.62, -l * 0.1, 0, -l); c.fill();
     c.strokeStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.moveTo(0, -l); c.lineTo(0, l); c.stroke(); c.restore();
   }
 });
@@ -78,7 +84,7 @@ export class Trees {
   group = new THREE.Group();
   private leafMat = new THREE.MeshLambertMaterial({ map: leafTex(), alphaTest: 0.45, side: THREE.DoubleSide });
   private needleMat = new THREE.MeshLambertMaterial({ map: needleTex(), alphaTest: 0.4, side: THREE.DoubleSide });
-  constructor(private bark: THREE.Material) { sway(this.leafMat, 0.05); sway(this.needleMat, 0.04); }
+  constructor(private bark: THREE.Material) { sway(this.leafMat, 0.05, true); sway(this.needleMat, 0.04); }
 
   leafy(x: number, z: number, h: number, seed: number, density = 1) {
     const r = rng(seed), wood: THREE.BufferGeometry[] = [], tips: THREE.Vector3[] = [];
@@ -101,12 +107,13 @@ export class Trees {
     };
     grow(new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(0, 1, 0), h * 0.32, h * 0.026, 0);
     const trunk = new THREE.Mesh(mergeGeometries(wood), this.bark); trunk.castShadow = true; trunk.receiveShadow = true;
-    const n = Math.floor(tips.length * 2.2 * density), card = new THREE.PlaneGeometry(1, 1), im = new THREE.InstancedMesh(card, this.leafMat, n), m = new THREE.Matrix4(), c = new THREE.Color();
+    const n = Math.floor(tips.length * 2.6 * density), card = new THREE.PlaneGeometry(1, 1), mid = tips.reduce((v, t) => v.add(t), new THREE.Vector3()).divideScalar(tips.length), far = Math.max(...tips.map((t) => t.distanceTo(mid))), out = new Float32Array(n * 3), at = new THREE.Vector3(), im = new THREE.InstancedMesh(card, this.leafMat, n), m = new THREE.Matrix4(), c = new THREE.Color();
     for (let i = 0; i < n; i++) {
       const t = tips[Math.floor(r() * tips.length)], s = h * (0.075 + r() * 0.06);
-      m.compose(new THREE.Vector3(t.x + (r() - 0.5) * 0.7, t.y + (r() - 0.5) * 0.6, t.z + (r() - 0.5) * 0.7), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(s, s, s)); im.setMatrixAt(i, m);
-      c.setHSL(0.22 + r() * 0.07, 0.28, 0.42 + r() * 0.3); im.setColorAt(i, c);
+      at.set(t.x + (r() - 0.5) * 0.7, t.y + (r() - 0.5) * 0.6, t.z + (r() - 0.5) * 0.7); m.compose(at, new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(s, s, s)); im.setMatrixAt(i, m);
+      at.sub(mid); at.toArray(out, i * 3); const deep = 0.5 + 0.75 * Math.min(1, at.length() / far) ** 1.6 * (at.y < 0 ? 0.75 : 1); c.setHSL(0.2 + r() * 0.08, 0.2, (0.5 + r() * 0.24) * deep); im.setColorAt(i, c);
     }
+    card.setAttribute('crown', new THREE.InstancedBufferAttribute(out, 3));
     im.castShadow = true; im.receiveShadow = true; const o = new THREE.Group(); o.add(trunk, im); o.position.set(x, 0, z); this.group.add(o);
   }
   conifer(x: number, z: number, h: number, seed: number) {
@@ -120,8 +127,8 @@ export class Trees {
     im.castShadow = true; im.receiveShadow = true; o.add(t, im); o.position.set(x, 0, z); this.group.add(o);
   }
   bush(x: number, z: number, s: number, seed: number) {
-    const r = rng(seed), n = 90, im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.leafMat, n), m = new THREE.Matrix4(), c = new THREE.Color();
-    for (let i = 0; i < n; i++) { const v = new THREE.Vector3(r() - 0.5, r() * 0.9, r() - 0.5).normalize().multiplyScalar(s * (0.55 + 0.45 * r())), k = s * 0.62; m.compose(new THREE.Vector3(v.x, Math.abs(v.y) * 0.95 + 0.05, v.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(k, k, k)); im.setMatrixAt(i, m); c.setHSL(0.25, 0.3, 0.35 + r() * 0.3); im.setColorAt(i, c); }
-    im.castShadow = im.receiveShadow = true; im.position.set(x, 0, z); this.group.add(im);
+    const r = rng(seed), n = 130, out = new Float32Array(n * 3), card = new THREE.PlaneGeometry(1, 1), im = new THREE.InstancedMesh(card, this.leafMat, n), m = new THREE.Matrix4(), c = new THREE.Color();
+    for (let i = 0; i < n; i++) { const v = new THREE.Vector3(r() - 0.5, r() * 0.9, r() - 0.5).normalize().multiplyScalar(s * (0.55 + 0.45 * r())), k = s * 0.62; m.compose(new THREE.Vector3(v.x, Math.abs(v.y) * 0.95 + 0.05, v.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(k, k, k)); im.setMatrixAt(i, m); v.toArray(out, i * 3); c.setHSL(0.25, 0.22, 0.26 + r() * 0.22); im.setColorAt(i, c); }
+    card.setAttribute('crown', new THREE.InstancedBufferAttribute(out, 3)); im.castShadow = im.receiveShadow = true; im.position.set(x, 0, z); this.group.add(im);
   }
 }

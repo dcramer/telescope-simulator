@@ -203,7 +203,7 @@ The flop, the dust cap, carrying a 14" tube (you walk slower and grunt), and a n
 
 ## Look and sound
 
-Every object in the yard is built and textured in code. The sky uses real survey data: 119,625 catalogued stars, NASA's Milky Way map and NASA lunar terrain. Night is readable but dark, lit by a real Moon and by house lights you can turn off. Most sounds are recordings. The motors are generated.
+The telescopes, buildings and plants are built in code. The furniture, floors, walls, deck, paving and roof use scanned models and surfaces, and your body moves with recorded human movement. The sky uses real survey data: 2.2 million catalogued stars, survey maps of the nebulae and galaxies, NASA's Milky Way map and NASA lunar terrain. Night is readable but dark, lit by a real Moon and by house lights you can turn off. Most sounds are recordings. The motors are generated.
 
 Browsers cannot use a graphics card's ray tracing hardware, so light is traced in advance. `tools/bake-light.mjs` fires 128 rays from each of
 about 70,000 points in the yard and stores how much sky each point sees and how much lamplight bounces to it. Run it again after moving a lamp

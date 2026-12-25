@@ -25,7 +25,8 @@ Design: `docs/GAME_DESIGN.md`. Feedback and to-dos: `docs/FEEDBACK.md`.
 | `src/sky/ephem.ts`, `light.ts`, `sky.ts` | Place, date and positions; how dark it is; drawing the sky |
 | `src/sky/deepsky.ts`, `catalog.ts` | Nebulae and galaxies; the list of targets |
 | `src/sky/stars.ts`, `speckle.ts` | Real stars, loaded in tiles; how a star looks at high power |
-| `src/game/body.ts` | Your body and arms: one model with bones |
+| `src/game/body.ts` | Your body: one model with bones, moved by recordings (`tools/build-body.py`, `build-moves.py`) |
+| `src/world/things.ts` | Everything in the house you can use |
 | `src/world/yard.ts`, `house.ts`, `plants.ts`, `traced.ts` | Yard, house, plants, and light traced ahead of time |
 | `src/core/pipeline.ts`, `optics.ts` | Picture effects and reflections; the view through the telescope |
 

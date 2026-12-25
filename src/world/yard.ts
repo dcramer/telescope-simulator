@@ -2,7 +2,7 @@ import { damp, lawnSoil, light } from './traced';
 import * as THREE from 'three';
 import { Kit, box, canvasTex, cyl, metricUV, rbox, tube, turned } from '../core/kit';
 import { rng, fbm, lerp } from '../core/noise';
-import { recipes, type Surface } from '../core/surfaces';
+import { recipes, scanned, type Surface } from '../core/surfaces';
 import { Grass, Trees, wind } from './plants';
 import { type Seg, House, HOUSE, LIGHTS, type LightId } from './house';
 import { EYE, seen, type NightLight } from '../sky/light';
@@ -43,14 +43,14 @@ export class Yard {
   }
 
   build(base: string) {
-    const lawn = recipes.lawn(), pav = recipes.pavers(), conc = recipes.concrete(), bark = recipes.bark();
-    const deckS = recipes.planks(7, [0.29, 0.22, 0.16], [0.42, 0.33, 0.25]), fenceS = recipes.planks(5, [0.27, 0.22, 0.18], [0.4, 0.34, 0.28], 0.02), sidingS = recipes.siding(), roofS = recipes.shingles();
-    const mPave = damp(std(pav), 0.92), mConc = std(conc), mDeck = damp(std(deckS), 0.6), mFence = std(fenceS), mSide = std(sidingS), mRoof = std(roofS), mBark = std(bark), mTrim = std(null, { color: 0xc9c6bd, roughness: 0.6 }), mDark = std(null, { color: 0x15171a, roughness: 0.45, metalness: 0.5 });
-    const mStone = damp(std(conc, { color: 0x9a948c }), 0.85), mGreen = std(null, { color: 0x1d3a2c, roughness: 0.55 }), mSoil = std(lawn, { color: 0x6b5140 }), mTerr = std(conc, { color: 0xb0623f });
+    const lawn = scanned('soil'), pav = scanned('pave'), conc = recipes.concrete(), slab = scanned('slab'), bark = recipes.bark();
+    const deckS = scanned('deck'), fenceS = recipes.planks(5, [0.27, 0.22, 0.18], [0.4, 0.34, 0.28], 0.02), sidingS = recipes.siding(), roofS = scanned('roof');
+    const mPave = damp(std(pav, { color: 0xe2dfd8, normalScale: new THREE.Vector2(1.9, 1.9) }), 0.5), mConc = std(conc), mSlab = std(slab, { color: 0xa9b2c4 }), mTimber = std(scanned('oak', 0.8), { color: 0x7d6a5a, roughness: 1 }), mDeck = damp(std(deckS, { color: 0x9fa6a4 }), 0.3), mFence = std(fenceS), mSide = std(sidingS), mRoof = std(roofS), mBark = std(bark), mTrim = std(null, { color: 0xc9c6bd, roughness: 0.6 }), mDark = std(null, { color: 0x15171a, roughness: 0.45, metalness: 0.5 });
+    const mStone = damp(std(conc, { color: 0x9a948c }), 0.85), mGreen = std(null, { color: 0x1d3a2c, roughness: 0.55 }), mSoil = std(scanned('soil'), { color: 0x6e5a4c }), mTerr = std(conc, { color: 0xb0623f });
 
     // ground: lawn texture out to the fence, then rolling dark fields to the horizon
-    lawn.map.repeat.set(30, 30); lawn.normalMap.repeat.set(30, 30); lawn.roughnessMap.repeat.set(30, 30);
-    const g = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), lawnSoil(std(lawn))); g.receiveShadow = true; this.group.add(g);
+    for (const t of [lawn.map, lawn.normalMap, lawn.roughnessMap]) t.repeat.set(20, 20);
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), lawnSoil(std(lawn, { color: 0xc4e0b4 }))); g.receiveShadow = true; this.group.add(g);
     this.horizon();
 
     const k = new Kit();
@@ -63,9 +63,9 @@ export class Yard {
     const rail = (x0: number, x1: number, z0: number, z1: number) => {
       const L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0), n = Math.round(L / 0.115);
       k.at((x0 + x1) / 2, 0, (z0 + z1) / 2, [0, -a, 0], () => {
-        k.add(mDeck, metricUV(rbox(L + 0.1, 0.04, 0.12, 0.006), 1, true), 0, 1.3, 0); k.add(mDeck, metricUV(box(L, 0.05, 0.04), 1, true), 0, 0.48, 0);
+        k.add(mTimber, metricUV(rbox(L + 0.1, 0.04, 0.12, 0.006), 1, true), 0, 1.3, 0); k.add(mTimber, metricUV(box(L, 0.05, 0.04), 1, true), 0, 0.48, 0);
         for (let i = 1; i < n; i++) k.add(mDark, box(0.014, 0.8, 0.014), -L / 2 + i * L / n, 0.89, 0);
-        for (const s of [-1, 1]) k.add(mDeck, metricUV(rbox(0.09, 1.02, 0.09, 0.006), 1), s * L / 2, 0.85, 0);
+        for (const s of [-1, 1]) k.add(mTimber, metricUV(rbox(0.09, 1.02, 0.09, 0.006), 1), s * L / 2, 0.85, 0);
       });
     };
     rail(-6, -2.7, -6.45, -6.45); rail(0.7, 4.4, -6.45, -6.45); rail(-6, -6, -9.9, -6.45); rail(4.4, 4.4, -9.9, -6.45);
@@ -73,8 +73,8 @@ export class Yard {
 
     this.houseShell(k, mSide, mTrim, mRoof, mDark, mConc); this.house.build(mSide, mTrim, base); this.group.add(this.house.group); this.colliders.push(...this.house.colliders); this.doors.push(...this.house.doorLines);
     this.fence(k, mFence);
-    this.props(k, { mStone, mDeck, mDark, mGreen, mTerr, mSoil, mTrim, mRoof, mFence });
-    this.table(k, mDeck); this.gearShed(k, { mFence, mDeck, mDark, mTrim, mRoof, mConc, mGreen, mStone });
+    this.props(k, { mStone, mDeck: mTimber, mDark, mGreen, mTerr, mSoil, mTrim, mRoof, mFence });
+    this.table(k, mTimber); this.gearShed(k, { mFence, mDeck: mTimber, mDark, mTrim, mRoof, mSlab, mGreen, mStone });
     this.group.add(k.build());
 
     const trees = new Trees(mBark);
@@ -131,7 +131,7 @@ export class Yard {
   /** The walk-in shed: open double doors facing the pad, white tubes and red strips inside. */
   private gearShed(k: Kit, m: Record<string, THREE.Material>) {
     const S = SHED, W = S.x1 - S.x0, D = S.z1 - S.z0, cx = (S.x0 + S.x1) / 2, cz = (S.z0 + S.z1) / 2, H = S.h, T = 0.09, [d0, d1] = S.door, dh = 2.08, wall = (x: number, y: number, z: number, w: number, h: number, d: number, solid = true) => { k.add(m.mFence, metricUV(box(w, h, d), 0.9), x, y, z); if (solid) this.colliders.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); };
-    k.add(m.mConc, metricUV(box(W + 0.1, S.floor * 2, D + 0.1), 2.4), cx, 0, cz);
+    k.add(m.mSlab, metricUV(box(W + 0.1, S.floor * 2, D + 0.1), 2.4), cx, 0, cz);
     wall(cx, H / 2, S.z0, W + T, H, T); wall(cx, H / 2, S.z1, W + T, H, T); wall(S.x1, H / 2, cz, T, H, D); wall(S.x0, H / 2, (S.z0 + d0) / 2, T, H, d0 - S.z0); wall(S.x0, H / 2, (d1 + S.z1) / 2, T, H, S.z1 - d1); wall(S.x0, (H + dh) / 2, (d0 + d1) / 2, T, H - dh, d1 - d0, false);
     // framing, door trim and the two open leaves
     for (const z of [S.z0 + 0.09, S.z1 - 0.09]) for (let i = 0; i <= 6; i++) k.add(m.mDeck, metricUV(box(0.045, H, 0.09), 0.8), S.x0 + 0.1 + i * (W - 0.2) / 6, H / 2, z); for (let i = 0; i <= 5; i++) k.add(m.mDeck, metricUV(box(0.09, H, 0.045), 0.8), S.x1 - 0.09, H / 2, S.z0 + 0.1 + i * (D - 0.2) / 5);
@@ -139,7 +139,7 @@ export class Yard {
     for (const [z, a, s] of [[d0, 0.32, -1], [d1, -0.32, 1]] as const) k.at(S.x0 - 0.06, 0, z, [0, a, 0], () => { const L = (d1 - d0) / 2; k.add(m.mGreen, rbox(0.035, dh - 0.06, L, 0.004), 0, dh / 2 + 0.02, s * L / 2); for (const y of [0.35, 1.05, 1.75]) k.add(m.mGreen, rbox(0.05, 0.1, L - 0.04, 0.004), -0.008, y, s * L / 2); for (const y of [0.4, 1.7]) k.add(m.mDark, rbox(0.012, 0.03, 0.3, 0.003), -0.04, y, s * 0.16); k.add(m.mDark, rbox(0.03, 0.14, 0.02, 0.006), -0.045, 1.05, s * (L - 0.08)); });
     { const L = (d1 - d0) / 2, c = (z: number, a: number, s: number) => ({ x0: S.x0 - 0.06, z0: z, x1: S.x0 - 0.06 + s * L * Math.sin(a), z1: z + s * L * Math.cos(a) }); this.doors.push(c(d0, 0.32, -1), c(d1, -0.32, 1)); }
     // roof: ridge runs away from the pad, open to the rafters
-    const rise = 0.85, half = D / 2 + 0.3, sl = Math.hypot(rise, half), an = Math.atan2(rise, half); for (const s of [-1, 1]) { k.add(m.mRoof, metricUV(box(W + 0.6, 0.05, sl), 2), cx, H + rise / 2 + 0.03, cz + s * half / 2, [s * an, 0, 0]); for (let i = 0; i <= 5; i++) k.add(m.mDeck, metricUV(box(0.045, 0.09, sl - 0.1), 0.8), S.x0 + 0.2 + i * (W - 0.4) / 5, H + rise / 2 - 0.045, cz + s * half / 2, [s * an, 0, 0]); }
+    const rise = 0.85, half = D / 2 + 0.3, sl = Math.hypot(rise, half), an = Math.atan2(rise, half); for (const s of [-1, 1]) { k.add(m.mRoof, metricUV(box(W + 0.6, 0.05, sl), 2), cx, H + rise / 2 + 0.03, cz + s * half / 2, [s * an, 0, 0]); k.add(m.mFence, metricUV(box(W + 0.58, 0.02, sl - 0.02), 0.9), cx, H + rise / 2 - 0.004, cz + s * half / 2, [s * an, 0, 0]); for (let i = 0; i <= 5; i++) k.add(m.mDeck, metricUV(box(0.045, 0.09, sl - 0.1), 0.8), S.x0 + 0.2 + i * (W - 0.4) / 5, H + rise / 2 - 0.045, cz + s * half / 2, [s * an, 0, 0]); }
     const gable = new THREE.Shape([new THREE.Vector2(-D / 2, 0), new THREE.Vector2(D / 2, 0), new THREE.Vector2(0, rise * 0.95)]); for (const x of [S.x0 - T / 2, S.x1 - T / 2]) k.add(m.mFence, metricUV(new THREE.ExtrudeGeometry(gable, { depth: T, bevelEnabled: false }), 0.9), x, H - 0.01, cz, [0, Math.PI / 2, 0]);
     // white tubes overhead; red strips round the walls and along the bench
     for (const z of [cz - 0.75, cz + 0.75]) { k.add(m.mTrim, rbox(2.5, 0.05, 0.13, 0.01), cx, H - 0.03, z); k.add(this.mLamp, box(2.4, 0.028, 0.05), cx, H - 0.065, z); }

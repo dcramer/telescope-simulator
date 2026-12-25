@@ -62,33 +62,37 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 56 | Your latitude written on the whiteboard | Done | |
 | 57 | A sketch of Polaris and the stars around it on another shed wall, with Polaris circled in white marker | Done | From the real star positions |
 | 58 | Focus is not fine enough | Done | Several steps inside the sharp zone of every telescope. Scroll fast for big moves |
-| 59 | Clean up the on-screen text and hints | In progress | Mockups first, in a separate thread. Then choose one |
-| 60 | Things in the house you can use for no good reason: doors, taps and so on | In progress | |
-| 61 | Easter eggs in a few places | In progress | |
-| 62 | Kitchen blinds you can close, so a light can stay on | In progress | |
-| 63 | The sink looks bad, and many things still look too low in detail | In progress | |
-| 64 | The hands look wrong | In progress | |
-| 65 | Sit in the chairs | In progress | Outside and in every room |
-| 66 | Tilting the mount must be separate from pointing it north, and the prompts must not give the answer | In progress | R turns, Z tilts. The latitude is only in the shed notes |
-| 67 | Polar aligning has three parts: turn it roughly north by the watch, set the altitude, then turn the side bolts while looking in the polar scope | In progress | |
-| 68 | You should aim exactly where a weight goes on the bar. The second cannot pass the first. It needs real animation, and the hands look bad holding it | In progress | |
-| 69 | A small clock over the shed door that counts down to the next part of the night | In progress | |
-| 70 | Every action should walk you to the right place first, such as behind the telescope to aim it | In progress | |
-| 71 | The Little Dipper is hard to see | In progress | |
-| 72 | The simulation is still too janky to finish a polar alignment | In progress | Do one start to finish with real keys, then fix what gets in the way |
-| 73 | L should do nothing when you are not wearing the headlamp, with no message | In progress | |
-| 74 | A RED LIGHTS ONLY poster | In progress | |
-| 75 | Nothing on screen should over-explain. You find the hints around you. Only the Field Guide explains | In progress | |
-| 76 | String lights and other lamps should affect your eyes like the headlamp does | In progress | |
-| 77 | Polaris does not stand out in the polar scope, and should not be labelled there | In progress | Bright stars must look much brighter than faint ones |
-| 78 | You cannot tell when the mount is polar aligned, and a mount that is not level could not be aligned | In progress | |
-| 79 | Every piece of gear should have a short note on how to use it, kept with the item so new gear brings its own | In progress | A Gear page in the Field Guide |
-| 80 | After leaving the hand controller and moving the telescope, there was no way to send it to a star again | In progress | |
-| 81 | You need a real body, not loose arms | In progress | Shoulders, elbows, torso, legs and a shadow |
-| 82 | Stars at high power do not look like stars | In progress | They should be dazzling, shimmer and break up as the air moves |
-| 83 | Far more depth and visual fidelity in everything | In progress | Scanned materials and models instead of flat, coded surfaces, then a lighting pass |
-| 84 | The sky must look as realistic as possible. It is the most important part of the game | Open | Comes before the furniture and the house: by eye, in the finder, and in every eyepiece |
-| 85 | Real star charts, loaded piece by piece as you point the telescope | Open | Built ahead from public surveys into the game's own files. The game never calls another service. Anything very large becomes a download button, and is kept by the browser |
+| 59 | Clean up the on-screen text and hints | Done | Mocked up first, then built: one main action in the middle, small keys at the lower left |
+| 60 | Things in the house you can use for no good reason: doors, taps and so on | Done | Every door, tap, drawer, burner, the fridge, toaster, computer and more |
+| 61 | Easter eggs in a few places | Done | A gnome, a duck, glowing stars and a few more |
+| 62 | Kitchen blinds you can close, so a light can stay on | Done | Kitchen blind and curtains. Closed, they keep the light in |
+| 63 | The sink looks bad, and many things still look too low in detail | Done | Modelled kitchen and bathroom, scanned furniture, floors, walls, deck, paving and roof |
+| 64 | The hands look wrong | In progress | Second rebuild under way in its own thread |
+| 65 | Sit in the chairs | Done | Chairs, sofa, bed, and more |
+| 66 | Tilting the mount must be separate from pointing it north, and the prompts must not give the answer | Done | R turns, Z tilts. The latitude is only in the shed notes |
+| 67 | Polar aligning has three parts: turn it roughly north by the watch, set the altitude, then turn the side bolts while looking in the polar scope | Done | Played start to finish with real keys |
+| 68 | You should aim exactly where a weight goes on the bar. The second cannot pass the first. It needs real animation, and the hands look bad holding it | In progress | Aiming, blocking and the sliding movement are done. The hands are part of 86 |
+| 69 | A small clock over the shed door that counts down to the next part of the night | Done | It counts to full dark, first light and so on |
+| 70 | Every action should walk you to the right place first, such as behind the telescope to aim it | Done |  |
+| 71 | The Little Dipper is hard to see | Done | Bright stars are much brighter than faint ones |
+| 72 | The simulation is still too janky to finish a polar alignment | Done | All six telescopes were assembled, and one mount polar aligned, with real key presses |
+| 73 | L should do nothing when you are not wearing the headlamp, with no message | Done |  |
+| 74 | A RED LIGHTS ONLY poster | Done | By the shed door |
+| 75 | Nothing on screen should over-explain. You find the hints around you. Only the Field Guide explains | Done |  |
+| 76 | String lights and other lamps should affect your eyes like the headlamp does | Done |  |
+| 77 | Polaris does not stand out in the polar scope, and should not be labelled there | Done | Bright stars must look much brighter than faint ones |
+| 78 | You cannot tell when the mount is polar aligned, and a mount that is not level could not be aligned | Done | The small circle lights up when Polaris is in place. A mount that is not level can still be aligned |
+| 79 | Every piece of gear should have a short note on how to use it, kept with the item so new gear brings its own | Done | `HOW` in `specs.ts`, shown on the Gear page |
+| 80 | After leaving the hand controller and moving the telescope, there was no way to send it to a star again | Done |  |
+| 81 | You need a real body, not loose arms | In progress | One body moved by recorded people, with a shadow and a reflection. The view of your own arms is part of 86 |
+| 82 | Stars at high power do not look like stars | Done | They should be dazzling, shimmer and break up as the air moves |
+| 83 | Far more depth and visual fidelity in everything | In progress | House, yard and shed now use scanned surfaces. The arms are next |
+| 84 | The sky must look as realistic as possible. It is the most important part of the game | Done | Checked by eye, in the finder, polar scope and eyepieces. More can always be added |
+| 85 | Real star charts, loaded piece by piece as you point the telescope | Done | 2.2 million stars in tiles, plus faint stars round each target. A larger download is not needed yet |
+| 86 | The arms still look bad in your own view | In progress | The hands float like claws and the forearms barely show. Being rebuilt in its own thread |
+| 87 | Would Dasengine be a better base than Three.js? | Decided | Not now. It would mean rewriting the game in Rust, and it does not fix the arms. Look again for several players in one yard |
+| 88 | After fitting a low part you stayed crouched | Done | You stand up again |
+| 89 | Pointing at the diagonal offered to remove it while the eyepiece was still in it | Done | It takes the eyepiece out first |
 
 ## Next: the sky
 

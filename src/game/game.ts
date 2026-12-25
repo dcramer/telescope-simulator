@@ -3,22 +3,22 @@ import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-
 import { DEG, clamp, lerp } from '../core/noise';
 import { limitMag, OpticsRenderer, type Optic } from '../core/optics';
 import { Pipeline } from '../core/pipeline';
-import { box, Kit, rbox, cyl } from '../core/kit';
+import { box, canvasTex, Kit, rbox, cyl } from '../core/kit';
 import { Sky, NAKED, STAR_LAYER, CHART_LAYER } from '../sky/sky';
 import { TARGETS, type Target } from '../sky/catalog';
 import { Ephemeris, POLE, SIDEREAL, vec } from '../sky/ephem';
 import { SHED, TABLE, Yard } from '../world/yard';
 import { HOUSE, LIGHTS } from '../world/house';
-import { modelsReady } from '../world/things';
+import { model, modelsReady } from '../world/things';
 import { picturesReady } from '../core/surfaces';
-import { loadTraced } from '../world/traced';
+import { loadTraced, traced } from '../world/traced';
 import { EYE, seen } from '../sky/light';
 import { PAD_REST, Rig, buildPart, type Model } from '../gear/rig';
 import { PORT } from '../gear/models';
 import { mats } from '../gear/materials';
 import { EYEPIECES, FINDERS, HEADS, PART, PARTS, SCOPES, focusStep, twoHanded, type EyepieceId, type ScopeId } from '../gear/specs';
 import { buildLaser, Lead } from '../gear/tools';
-import { SITE, localTime, localDate } from '../sky/ephem';
+import { SITE, localTime, localDate, nextPhase } from '../sky/ephem';
 import { Body } from './body';
 import { Arms, type Pose } from './arms';
 import { outline, Physics } from './physics';
@@ -70,7 +70,7 @@ export class Game {
     step('Loading the stars', 0.1); await breathe(); const base = import.meta.env.BASE_URL + 'data/'; await this.sky.load(base, await loadSkyTextures(base)); this.sky.addTo(this.scene);
     step('Loading the yard', 0.45); await breathe(); this.yard.build(base); await Promise.all([loadTraced(base), this.sky.deep.loadMaps(base), modelsReady(), picturesReady()]); this.yard.poster(this.sky.names, this.sky.chart.geometry.attributes.position as THREE.BufferAttribute); this.crates(); this.scene.add(this.yard.group);
     step('Loading the telescopes', 0.75); await breathe(); this.house(); for (const p of PARTS) { this.models[p.id] = buildPart(p.id); this.models[p.id].group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) (m.geometry as any).computeBoundsTree?.(); }); await (p.kind === 'scope' ? breathe() : 0); }
-    this.rig = new Rig(this.models); this.rig.root.position.y = 0.035; this.scene.add(this.rig.root); this.body = await Body.load(base + 'body.glb'); this.arms = new Arms(this.body); this.scene.add(this.body.group); this.pen.visible = false; this.scene.add(this.pen, this.red, this.red.target, this.indoor); this.layout(); this.board(); this.sketch(); this.lights(); this.input(); this.setNight(this.night.id); this.refreshEnv();
+    this.rig = new Rig(this.models); this.rig.root.position.y = 0.035; this.scene.add(this.rig.root); this.body = await Body.load(base + 'body.glb'); this.arms = new Arms(this.body); this.scene.add(this.body.group); this.pen.visible = false; this.scene.add(this.pen, this.red, this.red.target, this.indoor); this.layout(); this.board(); this.sketch(); this.wall(); void this.gnome(); this.lights(); this.input(); this.setNight(this.night.id); this.refreshEnv();
     step('Almost ready', 0.95); await breathe(); await this.phys.load(this.yard.colliders.filter((c) => c.x0 < 900), this.yard.floors()); this.phys.onHit = (h) => this.landed(h); for (const p of PARTS) this.phys.shape(p.id, this.models[p.id].group); this.titleScene(); this.r.compile(this.scene, this.cam); step('', 1);
   }
   private crates() {
@@ -120,6 +120,23 @@ export class Game {
     { const l = star('Kochab'); if (l) say('Little Dipper', l[0] + (l[0] < P[0] ? -20 : 20), l[1] + 92); } say('North', W / 2, 96, 84);
     const m = new THREE.CanvasTexture(t); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 16; const p = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.84), new THREE.MeshStandardMaterial({ map: m, roughness: 0.92 })), g = new THREE.Group(); p.receiveShadow = true; g.add(p); const kit = new Kit(), M = mats(); for (const [x, y] of [[-0.31, 0.4], [0.31, 0.4], [-0.31, -0.4], [0.31, -0.4]]) kit.add(M.steel, new THREE.SphereGeometry(0.007, 12, 8).scale(1, 1, 0.6), x, y, 0.003); g.add(kit.build()); g.position.set(7.75, 1.62, SHED.z1 - 0.165); g.rotation.set(0, Math.PI, 0.012); this.yard.group.add(g);
   }
+  /** By the shed door: a clock that counts down to the next part of the night, a warning sign, and a drawing of the view in the polar scope. */
+  private wall() {
+    const M = mats(), G = new THREE.Group(), k = new Kit(), x = SHED.x0 + 0.075, z = (SHED.door[0] + SHED.door[1]) / 2, face = (map: THREE.Texture, w: number, h: number, y: number, at: number, o: THREE.MeshStandardMaterialParameters = {}, tilt = 0) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.85, ...o })); p.position.set(x + 0.014, y, at); p.rotation.set(0, Math.PI / 2, tilt, 'YXZ'); p.receiveShadow = true; G.add(p); return p; };
+    k.add(M.black, rbox(0.045, 0.17, 0.46, 0.008), x + 0.008, 2.345, z); const c = document.createElement('canvas'); c.width = 768; c.height = 256; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const p = new THREE.Mesh(new THREE.PlaneGeometry(0.435, 0.145), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.5, 1.5, 1.5) })); p.position.set(x + 0.032, 2.345, z); p.rotation.y = Math.PI / 2; G.add(p);
+    this.countdown = () => { const e = this.sky.eph, n = nextPhase(e.ms), g = c.getContext('2d')!, m = n ? Math.max(0, Math.ceil((n.ms - e.ms) / 60000)) : 0; g.fillStyle = '#0a0303'; g.fillRect(0, 0, 768, 256); g.textAlign = 'center'; g.fillStyle = '#ff3a1c'; g.shadowColor = '#ff2a10'; g.shadowBlur = 14; g.font = '700 132px "B612 Mono"'; g.fillText(n ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : '-:--', 384, 128); g.font = '700 58px "B612 Mono"'; g.fillText(n ? n.name : '', 384, 220, 720); g.shadowBlur = 0; t.needsUpdate = true; };
+    const sign = canvasTex(512, 640, (g) => { g.fillStyle = '#151313'; g.fillRect(0, 0, 512, 640); g.fillStyle = '#c62a17'; g.fillRect(26, 26, 460, 588); g.fillStyle = '#151313'; g.textAlign = 'center'; g.font = '700 118px "B612"'; g.fillText('RED', 256, 176); g.fillText('LIGHTS', 256, 300, 430); g.fillText('ONLY', 256, 424); g.beginPath(); g.ellipse(256, 526, 96, 46, 0, 0, 7); g.fill(); g.fillStyle = '#c62a17'; g.beginPath(); g.arc(256, 526, 32, 0, 7); g.fill(); g.fillStyle = '#151313'; g.beginPath(); g.arc(256, 526, 15, 0, 7); g.fill(); g.fillStyle = 'rgba(255,240,220,.05)'; for (let i = 0; i < 500; i++) g.fillRect((i * 7919) % 512, (i * 104729) % 640, 2 + i % 14, 1 + i % 2); });
+    face(sign, 0.4, 0.5, 1.62, -2.1, { color: 0x8c8c8c }, 0.02);
+    const card = canvasTex(512, 512, (g) => { g.fillStyle = '#e6e1d2'; g.fillRect(0, 0, 512, 512); g.strokeStyle = '#26303a'; g.lineWidth = 5; g.beginPath(); g.arc(256, 256, 206, 0, 7); g.stroke(); g.lineWidth = 2.5; g.beginPath(); g.moveTo(50, 258); g.lineTo(462, 254); g.moveTo(254, 50); g.lineTo(258, 462); g.stroke(); g.beginPath(); g.arc(256, 256, 84, 0, 7); g.stroke(); const a = -0.9, X = 256 + Math.cos(a) * 84, Y = 256 + Math.sin(a) * 84; g.fillStyle = '#e6e1d2'; g.beginPath(); g.arc(X, Y, 23, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#b3301a'; g.stroke(); g.fillStyle = '#b3301a'; g.beginPath(); for (let i = 0; i < 10; i++) { const q = i * Math.PI / 5 - Math.PI / 2, d = i % 2 ? 5 : 13; g[i ? 'lineTo' : 'moveTo'](X + Math.cos(q) * d, Y + Math.sin(q) * d); } g.fill(); g.lineWidth = 5; g.beginPath(); g.moveTo(X + 92, Y - 62); g.quadraticCurveTo(X + 66, Y - 48, X + 36, Y - 18); g.moveTo(X + 54, Y - 20); g.lineTo(X + 34, Y - 16); g.lineTo(X + 36, Y - 38); g.stroke(); });
+    face(card, 0.3, 0.3, 1.66, -2.68, { color: 0x9a9a9a }, -0.03); for (const [y, at] of [[1.86, -2.1], [1.795, -2.68]]) k.add(M.steel, new THREE.SphereGeometry(0.008, 12, 8), x + 0.02, y, at); G.add(k.build()); this.yard.group.add(G);
+  }
+  private countdown = () => {};
+  /** A garden gnome. It is never seen moving. */
+  private async gnome() {
+    const g = (await model('props/garden_gnome.glb')).clone(true); g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; (m.material as THREE.Material).onBeforeCompile = (s) => { traced(s); }; }); g.scale.setScalar(0.62); this.yard.group.add(g); const at = [[4.95, -5.9], [-8.6, -5.4], [11.75, 2.5], [-9.3, 6.9], [3.6, 9.6], [-6.7, -6.1]], dir = V(); let n = 0, wait = 60; const put = () => { const [x, z] = at[n]; g.position.set(x, 0, z); g.rotation.y = Math.atan2(this.pos.x - x, this.pos.z - z); g.updateMatrixWorld(true); }; put();
+    this.gnomeTick = (dt) => { if ((wait -= dt) > 0) return; const far = (x: number, z: number) => Math.hypot(this.pos.x - x, this.pos.z - z), hidden = (x: number, z: number) => far(x, z) > 5 && dir.set(x - this.cam.position.x, 0, z - this.cam.position.z).normalize().dot(this.cam.getWorldDirection(V()).setY(0).normalize()) < 0.1; if (!hidden(at[n][0], at[n][1])) return; const free = at.map((_, i) => i).filter((i) => i !== n && hidden(at[i][0], at[i][1])); if (!free.length) return; n = free[Math.floor(Math.random() * free.length)]; put(); wait = 90 + Math.random() * 120; this.yard.touchShadows(true); };
+  }
+  private gnomeTick: (dt: number) => void = () => {};
   /** Gear notes on the shed wall: what each telescope weighs and needs. The figures come from the gear itself. */
   private board() {
     const R = this.rig, rows: string[][] = []; for (const [s, h, stand] of [['dob', '', 'its own base'], ['refractor', 'altaz', 'alt-az head'], ['mak', 'altaz', 'alt-az head'], ['newtonian', 'eq', 'equatorial mount'], ['sct8', 'eq', 'equatorial mount'], ['sct14', 'heavyEq', 'heavy equatorial']] as [ScopeId, string, string][]) { this.quickSetup(s, h, false); rows.push([SCOPES[s].name, `${SCOPES[s].mass} kg`, stand, R.weights.length ? R.weights.map((w) => `${PART[w].mass}`).join(' + ') + ' kg' : 'none', SCOPES[s].diagonal ? 'yes' : 'no', `${Math.round(SCOPES[s].focal / 32)}x`]); this.clearRig(); }
@@ -384,7 +401,7 @@ export class Game {
     dt = Math.min(dt, 0.05); this.dt = dt; this.time += dt; const t = this.time, R = this.rig; if (this.ghost) { this.ghost.removeFromParent(); this.ghost = undefined; }
     // The night runs fast while you walk about, and at its true speed when you are watching the sky or aiming by hand.
     { const still = this.optical || ['grab', 'pad', 'title', 'balance', 'level', 'aim', 'tilt'].includes(this.mode) || (R.simple && !!R.scope && Math.hypot(this.pos.x, this.pos.z) < 3.5), want = still ? 1 : CLOCK; this.speed += (want - this.speed) * (1 - Math.exp(-dt * (want < this.speed ? 9 : 0.8))); }
-    this.sound.water(this.yard.house.things.running);
+    this.sound.water(this.yard.house.things.running); if (this.mode !== 'title') this.gnomeTick(dt);
     if (!this.paused) this.sky.eph.ms += dt * 1000 * this.rate * this.speed; this.sky.lamps = this.yard.stray; this.sky.tick(t); this.yard.update(dt, t, this.sky.moonDir(), this.sky.moonlight, this.sky.light); this.dawn(dt); { const Y = this.yard, room = this.mode === 'title' ? null : Y.house.roomAt(this.pos.x, this.pos.z); this.sound.update(dt, { pos: this.cam.position, yaw: this.yaw, zone: (room ?? (Y.inShed(this.pos.x, this.pos.z) ? 'shed' : 'outside')) as Zone, doorOpen: Y.house.doorOpen, breeze: 0.4 + 0.3 * Math.sin(t * 0.07) + 0.2 * Math.sin(t * 0.19 + 2) }); } this.mount(dt); this.physics(dt);
     const L = this.look; if (!this.paused) { if (this.fitting) this.stepFit(dt); else if (this.go) this.stepGo(dt); else this.control(dt); } L.set(0, 0); this.wheel = 0; this.drag.set(0, 0);
     for (const w of this.tweens) { w.t = Math.min(1, w.t + dt / w.len); const e = 1 - (1 - w.t) ** 3; w.g.position.lerpVectors(w.p0, w.p1, e); w.g.quaternion.slerpQuaternions(w.q0, w.q1, e); if (w.t === 1) w.snd?.(); } this.tweens = this.tweens.filter((w) => w.t < 1);
@@ -487,7 +504,7 @@ export class Game {
   }
   private minute = 0; private hands(dt: number) {
     const A = this.arms, inv = this.cam.quaternion.clone().invert(), local = (p: THREE.Vector3) => p.clone().sub(this.cam.position).applyQuaternion(inv), aiming = this.mode === 'aim', show = ['walk', 'pad', 'grab', 'aim', 'tilt', 'balance'].includes(this.mode); A.heading(aiming ? this.rig.polarAz : this.yaw); if (!show) { A.left.aim('off', dt); A.right.aim('off', dt); } const P = this.pad.model.group, G = this.grips;
-    this.plugLead(); this.pad.draw(); const mn = Math.floor(this.sky.eph.ms / 60000); if (mn !== this.minute) { this.minute = mn; { const [h, q] = localTime(this.sky.eph.ms).split(':').map(Number); this.yard.house.things.setClock(h + q / 60); } A.time(localTime(this.sky.eph.ms), localDate(this.sky.eph.ms).split(' ').slice(0, 2).map((x, i) => i ? x.slice(0, 3) : x).join(' ')); } if (this.watchT > 0) this.watchT -= dt; if (this.reach && (this.reach.t -= dt) <= 0) this.reach = null;
+    this.plugLead(); this.pad.draw(); const mn = Math.floor(this.sky.eph.ms / 60000); if (mn !== this.minute) { this.minute = mn; { const [h, q] = localTime(this.sky.eph.ms).split(':').map(Number); this.yard.house.things.setClock(h + q / 60); this.countdown(); } A.time(localTime(this.sky.eph.ms), localDate(this.sky.eph.ms).split(' ').slice(0, 2).map((x, i) => i ? x.slice(0, 3) : x).join(' ')); } if (this.watchT > 0) this.watchT -= dt; if (this.reach && (this.reach.t -= dt) <= 0) this.reach = null;
     if (this.mode === 'pad') {
       if (P.parent !== this.cam) this.cam.attach(P); const k = 1 - Math.exp(-dt * 9), tq = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.12, 0, 0)); P.position.lerp(V(0, -0.045, -0.27), k); P.quaternion.slerp(tq, k);
       const lq = P.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.5, Math.PI))), rq = P.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0.55, 0.1))); A.left.aim('pad', dt, P.position.clone().add(V(0, -0.02, 0.035).applyQuaternion(P.quaternion)).sub(V(0, -0.016, -0.06).applyQuaternion(lq)), lq, 'flat'); A.right.aim('pad', dt, P.position.clone().add(V(0.006, 0.022, 0.012).applyQuaternion(P.quaternion)).sub(V(-0.031, 0, -0.172).applyQuaternion(rq)), rq, 'point'); return;
@@ -614,18 +631,20 @@ private nakedView() { const a = this.adapt, L = this.sky.light, eye = this.pipe.
   private prompt(dt: number) {
     const K = (k: string) => `<kbd>${k}</kbd>`; this.noteT -= dt; this.hintT -= dt; let h = ''; const R = this.rig, m = this.mode; for (const k in this.tips) this.tips[k] -= dt; if (m === 'title' || this.paused) { this.onPrompt(''); this.onCorner(''); this.onDot(''); return; }
     const has = (k: string) => (this.tips[k] ?? 0) > 0, hint = (k: string, t: string) => `<span>${K(k)} ${t}</span>`; this.onDot(m === 'walk' ? (this.hover ? 'hot' : 'on') : ''); this.onCorner(this.optical ? '' : hint('Tab', 'Field Guide') + (m === 'walk' ? (this.held ? hint('Q', `Put down the ${PART[this.held].name}`) : '') + (this.wearing && (has('L') || this.headlamp) ? hint('L', 'Headlamp') : '') + (this.carried.includes('flashlight') ? hint('F', 'Flashlight') : '') + (has('V') ? hint('V', 'Watch and compass') : '') + (has('T') || this.laser ? hint('T', 'Laser pointer') : '') : ''));
-    const tab = this.note.startsWith('Press Tab'); const sig = this.hover ? this.hover.acts.map((a) => a.label).join() + (this.hover.note ?? '') : ''; if (sig !== this.sig) { this.sig = sig; if (sig && this.noteT < this.noteLen - 1.1) this.noteT = 0; } if (this.noteT > 0 && !(tab && (this.hover || m !== 'walk')) && !(this.hover && this.noteT < this.noteLen - 2.4)) h = (m === 'walk' && this.hover?.acts.length && !tab ? '<br>' : '') + this.note.replace(/\b(Press|press) (Tab|[A-Z])\b/g, (_, a, b) => `${a} ${K(b)}`);
-    else if (m === 'walk' && this.hover) { const a = this.hover.acts.map((x, i) => `${i ? '' : 'Press '}${K(x.key)} to ${x.label}`).join(', '); h = this.hover.note ?? a; }
-    else if (m === 'level') h = `Press ${K('W')}${K('A')}${K('S')}${K('D')} to centre the bubble, ${K('E')} when it is level`;
-    else if (m === 'balance' && !R.scope) h = `${K('A')}${K('D')} slide this weight.${R.weights.length > 1 ? ` ${K('W')}${K('S')} choose another.` : ''} ${K('E')} when you are done`;
-    else if (m === 'balance') h = `${K('A')}${K('D')} slide ${this.slideSel === R.scope ? 'the telescope' : 'this weight'}. ${K('W')}${K('S')} choose another part. ${K('E')} lock the mount when it stays level by itself`;
-    else if (m === 'pad') { const st = this.pad.stage; h = st === 'star' || st === 'list' ? `Press ${K('W')}${K('S')} to choose, ${K('E')} to go there, ${K('X')} to hang it up` : `Press ${K('X')} to hang it up`; }
-    else if (m === 'aim') h = `${K('A')}${K('D')} turn the mount. ${K('E')} when you are done`;
-    else if (m === 'tilt') h = `${K('W')}${K('S')} tilt the mount. ${K('E')} when you are done`;
-    else if (m === 'polar') h = `${K('A')}${K('D')} side bolts. ${K('W')}${K('S')} altitude bolt. ${K('E')} when you are done`;
-    else if (m === 'grab') h = `Look where you want to point, then press ${K('E')} to let go`; else if (m === 'chair') h = this.hintT > 4 ? `Press ${K('E')} to stand up` : '';
-    else if (m === 'eyepiece' && R.capOn && this.hintT < 4) h = 'You see nothing. The dust cap is still on'; else if (m === 'eyepiece' && this.keys.has('KeyR')) h = `Hold ${K('R')} and press ${K('W')}${K('A')}${K('S')}${K('D')} until the dark hole is in the middle of the blurred star`; else if (m === 'eyepiece' && this.pad.waiting && this.hintT < 5) h = `Centre ${this.pad.star!.name}, then press ${K('G')}`; else if (m === 'eyepiece' && R.finder && !R.finderTrue && this.hintT > 0 && this.hintT < 6) h = `The finder is not lined up yet, so it points somewhere else. Centre something bright here, press ${K('F')}, then hold ${K('Shift')} and centre it there too`; else if (this.hintT > 0) h = m === 'finder' ? `Press ${K('W')}${K('A')}${K('S')}${K('D')} to move, hold ${K('Shift')} as well to line up the finder, ${K('F')} for the eyepiece, ${K('E')} to step back` : m === 'eyepiece' ? `Press ${K('W')}${K('A')}${K('S')}${K('D')} to move, scroll to focus, hold right mouse to look closer, ${K('E')} to step back` : '';
-    if (h.startsWith('<br>')) h = `${h.slice(4)}<br>${this.hover!.acts.map((x, i) => `${i ? '' : 'Press '}${K(x.key)} to ${x.label}`).join(', ')}`;
+    // one main action, the other keys smaller below it, and now and then a message
+    const cap = (t: string) => t[0].toUpperCase() + t.slice(1), row = (l: [string, string][]) => l.length ? `<div class="more">${l.map(([k, t]) => `<span>${k.split(' ').map(K).join('')} ${t}</span>`).join('')}</div>` : '', act = (k: string, t: string) => `<div class="main">${K(k)} ${t}</div>`, note = (t: string) => `<div class="note">${t.replace(/\b(Press|press) (Tab|[A-Z])\b/g, (_, a, b) => `${a} ${K(b)}`)}</div>`, acts = () => { const [a, ...b] = this.hover!.acts; return a ? act(a.key, cap(a.label)) + row(b.map((x) => [x.key, cap(x.label)])) : ''; };
+    const tab = this.note.startsWith('Press Tab'); const sig = this.hover ? this.hover.acts.map((a) => a.label).join() + (this.hover.note ?? '') : ''; if (sig !== this.sig) { this.sig = sig; if (sig && this.noteT < this.noteLen - 1.1) this.noteT = 0; }
+    if (this.noteT > 0 && !(tab && (this.hover || m !== 'walk')) && !(this.hover && this.noteT < this.noteLen - 2.4)) h = note(this.note) + (m === 'walk' && this.hover?.acts.length && !tab ? acts() : '');
+    else if (m === 'walk' && this.hover) h = this.hover.note ? note(this.hover.note) : acts();
+    else if (m === 'level') h = row([['W A S D', 'Centre the bubble']]) + act('E', 'Done');
+    else if (m === 'balance') h = row([['A D', !R.scope || this.slideSel !== R.scope ? 'Slide this weight' : 'Slide the telescope'], ...(R.scope || R.weights.length > 1 ? [['W S', 'Choose another part'] as [string, string]] : [])]) + act('E', R.scope ? 'Lock the mount' : 'Done');
+    else if (m === 'pad') { const st = this.pad.stage; h = st === 'star' || st === 'list' ? act('E', 'Go there') + row([['W S', 'Choose'], ['X', 'Hang it up']]) : row([['X', 'Hang it up']]); }
+    else if (m === 'aim') h = row([['A D', 'Turn the mount']]) + act('E', 'Done');
+    else if (m === 'tilt') h = row([['W S', 'Tilt the mount']]) + act('E', 'Done');
+    else if (m === 'polar') h = row([['A D', 'Side bolts'], ['W S', 'Altitude bolt']]) + act('E', 'Done');
+    else if (m === 'grab') h = act('E', 'Let go'); else if (m === 'chair') h = this.hintT > 4 ? act('E', this.chairAt.lie ? 'Get up' : 'Stand up') : '';
+    else if (m === 'eyepiece' && R.capOn && this.hintT < 4) h = note('You see nothing'); else if (m === 'eyepiece' && this.keys.has('KeyR')) h = row([['W A S D', 'Move the dark hole to the middle of the blurred star']]); else if (m === 'eyepiece' && this.pad.waiting && this.hintT < 5) h = act('G', `Confirm when ${this.pad.star!.name} is centred`);
+    else if (this.hintT > 0) h = m === 'finder' ? act('E', 'Step back') + row([['W A S D', 'Move'], ['Shift', 'Hold to turn the finder screws'], ['F', 'Eyepiece']]) : m === 'eyepiece' ? act('E', 'Step back') + row([['W A S D', 'Move'], ['Scroll', 'Focus'], ['Right mouse', 'Look closer']]) : '';
     this.onPrompt(h);
   }
 

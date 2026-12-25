@@ -92,3 +92,11 @@ setPlace(PLACES[0]);
 
 export const localTime = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: SITE.tz, hour: '2-digit', minute: '2-digit' }).format(ms);
 export const localDate = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: SITE.tz, day: 'numeric', month: 'long', year: 'numeric' }).format(ms);
+
+const PHASES: [string, number, number][] = [['TO BRIGHT STARS', -1, -6], ['TO FULL DARK', -1, -18], ['TO FIRST LIGHT', 1, -18], ['TO DAWN', 1, -6]];
+let ahead: { from: number; ms: number; name: string } | null = null;
+/** The next change in how dark the sky is, from the height of the Sun. */
+export function nextPhase(ms: number) {
+  if (ahead && ms >= ahead.from && ms < ahead.ms) return ahead; const o = new A.Observer(SITE.lat, SITE.lon, SITE.height); ahead = null;
+  for (const [name, dir, alt] of PHASES) { const t = A.SearchAltitude(A.Body.Sun, o, dir, new Date(ms), 1, alt); if (t && (!ahead || t.date.getTime() < ahead.ms)) ahead = { from: ms, ms: t.date.getTime(), name }; } return ahead;
+}

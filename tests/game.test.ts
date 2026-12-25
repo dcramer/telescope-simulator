@@ -1,6 +1,6 @@
-import { focusStep } from '../src/gear/specs';
+import { PARTS, focusStep, howTo } from '../src/gear/specs';
 import { describe, expect, it } from 'vitest';
-import { Ephemeris, POLE, SITE, vec } from '../src/sky/ephem';
+import { Ephemeris, POLE, SITE, nextPhase, vec } from '../src/sky/ephem';
 import { LESSONS, MOONS, NIGHTS, SEASONS, lightsStep, realNight, type Progress } from '../src/game/lessons';
 import { Rig } from '../src/gear/rig';
 import { HEADS, SCOPES, twoHanded, type HeadId, type ScopeId } from '../src/gear/specs';
@@ -80,4 +80,8 @@ describe('house lights', () => {
   it('knows which room you are standing in', () => {
     const h = new House(); expect(h.roomAt(-5, -12)).toBe('living'); expect(h.roomAt(4, -12)).toBe('kitchen'); expect(h.roomAt(-5, -16)).toBe('bed'); expect(h.roomAt(-1, -16)).toBe('bath'); expect(h.roomAt(3, -16)).toBe('den'); expect(h.roomAt(0, 0)).toBeNull(); expect(h.roomAt(-1, HOUSE.z1 + 1)).toBeNull();
   });
+});
+describe('gear notes', () => {
+  it('explains every piece of gear', () => { for (const p of PARTS) expect(howTo(p).length, p.id).toBeGreaterThan(0); });
+  it('counts down to the next part of the night', () => { const a = nextPhase(Date.UTC(2020, 9, 23, 2, 15))!; expect(a.ms).toBeGreaterThan(Date.UTC(2020, 9, 23, 2, 15)); const names = [a.name]; let t = a.ms + 1000; for (let i = 0; i < 3; i++) { const n = nextPhase(t)!; names.push(n.name); t = n.ms + 1000; } expect(new Set(names).size).toBe(4); });
 });

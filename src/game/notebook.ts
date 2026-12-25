@@ -2,7 +2,7 @@ import type { Game } from './game';
 import { LESSONS, NIGHTS, where } from './lessons';
 import { KIND_LABEL, TARGETS, type Target } from '../sky/catalog';
 import { localDate, localTime, SITE } from '../sky/ephem';
-import { EYEPIECES, SCOPES, type EyepieceId, type ScopeId } from '../gear/specs';
+import { EYEPIECES, PARTS, SCOPES, howTo, type EyepieceId, type ScopeId } from '../gear/specs';
 import { limitMag } from '../core/optics';
 
 type Tab = 'sky' | 'gear' | 'nights' | 'keys';
@@ -43,7 +43,13 @@ export class Notebook {
     const g = this.g, R = g.rig, o = (() => { const m = g.mode; g.mode = 'eyepiece'; const x = g.optic(); g.mode = m; return x; })(), S = R.spec;
     const sets: [ScopeId, string, string][] = [['dob', '', 'Dobsonian base'], ['refractor', 'altaz', 'alt-az head'], ['mak', 'altaz', 'alt-az head'], ['newtonian', 'eq', 'equatorial mount'], ['sct8', 'eq', 'equatorial mount'], ['sct14', 'heavyEq', 'heavy equatorial mount']];
     return `<h2>${S ? S.name : 'Nothing set up yet'}</h2>${o && S ? `<p class="soft">${S.type} with the ${EYEPIECES[R.eyepiece as EyepieceId].name} eyepiece${R.barlow ? ' and 2x Barlow' : ''}</p><dl><dt>Magnification</dt><dd>${Math.round(o.power)}x</dd><dt>Field of view</dt><dd>${o.field.toFixed(2)}°, or ${(o.field / 0.52).toFixed(1)} Moons wide</dd><dt>Exit pupil</dt><dd>${(o.aperture / o.power).toFixed(1)} mm wide beam of light</dd><dt>Faintest star</dt><dd>magnitude ${limitMag(o).toFixed(1)}</dd></dl><p class="why">${o.power} = ${S.focal} mm ÷ ${EYEPIECES[R.eyepiece as EyepieceId].f} mm${R.barlow ? ' × 2' : ''}</p>`.replace(`>${o.power} =`, `>${Math.round(o.power)}x =`) : '<p>Put a telescope and an eyepiece together to see the magnification.</p>'}
-      <h3>Loose gear</h3><button class="act" data-do="tidy">Put everything back in the shed</button><p class="soft">This leaves the telescope on the patio as it is.</p><h3>The telescopes</h3>${sets.map(([s, , n]) => `<div class="row"><b>${SCOPES[s].name}<i>${SCOPES[s].aperture} mm, ${SCOPES[s].mass} kg</i></b><span>${SCOPES[s].type}. ${SCOPES[s].note} Goes on the ${n}${SCOPES[s].diagonal ? ' and needs the star diagonal' : ''}.</span></div>`).join('')}`;
+      <h3>Loose gear</h3><button class="act" data-do="tidy">Put everything back in the shed</button><p class="soft">This leaves the telescope on the patio as it is.</p><h3>How to use each piece</h3>${this.manual()}<h3>The telescopes</h3>${sets.map(([s, , n]) => `<div class="row"><b>${SCOPES[s].name}<i>${SCOPES[s].aperture} mm, ${SCOPES[s].mass} kg</i></b><span>${SCOPES[s].type}. ${SCOPES[s].note} Goes on the ${n}${SCOPES[s].diagonal ? ' and needs the star diagonal' : ''}.</span></div>`).join('')}`;
+  }
+  /** One fold-out per piece of gear. The words live with the gear, in specs.ts. */
+  private manual() {
+    const seen = new Set<string>(), g: Record<string, string> = { base: 'Stands and mounts', head: 'Stands and mounts', weight: 'Stands and mounts', scope: 'Telescopes', finder: 'On the telescope', diagonal: 'On the telescope', barlow: 'On the telescope', eyepiece: 'On the telescope', filter: 'On the telescope', mask: 'On the telescope', control: 'Tools', tool: 'Tools' }, rows = new Map<string, string>();
+    for (const p of PARTS) { const how = howTo(p), key = how.join(), many = ['weight', 'eyepiece', 'finder'].includes(p.kind); if (!how.length || seen.has(key + (many ? '' : p.id))) continue; seen.add(key + (many ? '' : p.id)); const name = many ? { weight: 'counterweights', eyepiece: 'eyepieces', finder: 'finders' }[p.kind as 'weight']! : p.name, t = g[p.kind]; rows.set(t, (rows.get(t) ?? '') + `<details class="how"><summary>${name[0].toUpperCase() + name.slice(1)}</summary><ol>${how.map((s) => `<li>${s}</li>`).join('')}</ol></details>`); }
+    return [...rows].map(([t, r]) => `<h4>${t}</h4>${r}`).join('');
   }
   private nights() { const g = this.g; return `<h2>Nights</h2><p class="soft">Each night shows the real sky for that date, seen from ${SITE.name}, ${SITE.lat.toFixed(1)}° north.</p>${NIGHTS.map((n) => `<button class="row" data-do="night" data-v="${n.id}" aria-pressed="${g.night.id === n.id}"><b>${n.name}</b><span>${n.note}</span></button>`).join('')}<h3>Wait</h3>${[[15, '15 minutes'], [60, '1 hour'], [180, '3 hours']].map(([m, t]) => `<button class="act" data-do="wait" data-v="${m}">${t}</button>`).join('')}<h3>Lessons</h3>${LESSONS.map((l) => `<button class="row" data-do="lesson" data-v="${l.id}" aria-pressed="${l.id === g.lesson.id}"><b>${l.title}</b><span>${l.blurb}</span></button>`).join('')}`; }
   private keys() {

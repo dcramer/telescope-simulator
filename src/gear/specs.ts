@@ -43,6 +43,34 @@ export const FINDERS: Record<FinderId, { name: string; mass: number; power: numb
 /** How far one notch of the scroll wheel moves the focuser, in millimetres. `n` is the focal ratio and `rate` is notches a second. */
 export const focusStep = (n: number, rate: number, slow = false) => { const sharp = 0.0011 * n * n, fine = sharp * 0.25, far = 0.4 * Math.max(0.35, n / 9), t = Math.min(1, Math.max(0, (rate - 5) / 14)); return slow ? fine / 3 : fine * (far / fine) ** (t * t * (3 - 2 * t)); };
 
+/** How to use each piece of gear, shown on the Gear page of the Field Guide. Looked up by the part's own id first, then by its kind.
+ *  To add gear, add one line here with short steps in the order you do them. */
+export const HOW: Record<string, string[]> = {
+  tripod: ['Carry it to the stone patio and set it down.', 'Level it with the bubble before you add weight.', 'It carries the alt-az head or the equatorial mount.'],
+  heavyTripod: ['Carry it to the stone patio and set it down.', 'Level it with the bubble before you add weight.', 'Only the heavy equatorial mount fits on it.'],
+  dobBase: ['Set it on the stone patio.', 'Lift the Big Tub 8 into it. Nothing else fits.', 'There is nothing to align. Push the tube to aim it.'],
+  altaz: ['Fit it to the tripod and tighten it.', 'It moves up, down, left and right.', 'Nudge it every minute or so, because the sky keeps moving.'],
+  eq: ['Fit it to a level tripod.', 'Turn the tripod so the mount faces north. Use your watch or the compass.', 'Tilt it until the scale reads your latitude.', 'Look through the polar scope. Turn the bolts until Polaris sits in the small circle.', 'Put the weights on before the telescope, then balance it.'],
+  weight: ['Slide it onto the bar before you fit the telescope.', 'A weight pulls harder further down the bar.', 'Unlock the mount and slide the weight until the telescope stays still by itself. Then lock it.', 'Take the telescope off before you take the weights off.'],
+  scope: ['Fit it to its mount, then tighten it.', 'Take the dust cap off the front.', 'Give it time outside. The view steadies as the telescope cools.'],
+  refractor: ['Fit it to the alt-az head.', 'Add the star diagonal, then an eyepiece.', 'Take the dust cap off the front.', 'Start with the 32 mm eyepiece. It shows the most sky.'],
+  newtonian: ['Put two weights on the equatorial mount first.', 'Fit the telescope and balance it.', 'The eyepiece goes in the side of the tube. No star diagonal is needed.', 'Take the dust cap off the front.', 'Check that the mirrors are lined up. A blurred star should have its dark hole in the middle.'],
+  mak: ['Fit it to the alt-az head.', 'Add the star diagonal, then an eyepiece.', 'Take the dust cap off the front.', 'It magnifies a lot and shows a small patch of sky, so line up the finder first.'],
+  dob: ['Lift it into the Dobsonian base.', 'Put a finder and an eyepiece on. No star diagonal is needed.', 'Take the dust cap off the front.', 'Push the tube to aim it.'],
+  finder: ['Clip it to the top of the tube.', 'Centre something bright in the main eyepiece first.', 'Then centre the same thing in the finder with its screws. Now both point at the same place.'],
+  diagonal: ['Push it into the back of the telescope and tighten the screw.', 'The eyepiece goes into the top of it.', 'It flips the view left to right.'],
+  barlow: ['Push it in where the eyepiece goes.', 'Put the eyepiece into the Barlow. It doubles the magnification.', 'Use it on nights when the stars look steady.'],
+  eyepiece: ['Start with a long one, such as 32 mm. It shows more sky, so things are easier to find.', 'Then change to a shorter one to magnify more.', 'Focus again after every change.', 'Magnification is the length of the telescope divided by the number on the eyepiece.'],
+  moonFilter: ['Screw it into the bottom of an eyepiece.', 'Use it when the Moon is so bright that it is hard to look at.'],
+  uhcFilter: ['Screw it into the bottom of an eyepiece.', 'Use it on glowing gas, such as the Orion Nebula or the Ring Nebula.', 'It does not help with galaxies or star clusters.'],
+  mask: ['Point at a bright star.', 'Clip it over the front of the tube. The star grows three spikes.', 'Turn the focuser until the middle spike sits exactly between the other two.', 'Take it off before you go on.'],
+  controller: ['Polar align the mount first.', 'Plug the lead into the mount.', 'Pick a bright star. The mount turns to it, but it will be a little off.', 'Centre the star in the eyepiece and confirm. After that you can pick anything on the list.'],
+  headlamp: ['It has a red light and a white light.', 'Use red outside. White light ruins your night vision for many minutes.'],
+  flashlight: ['It only shines red, so it is safe to use in the dark.'],
+  compass: ['Hold it flat and turn until the needle lines up with N.', 'It gets you close to north. The polar scope does the rest.'],
+};
+export const howTo = (p: PartSpec) => HOW[p.id] ?? HOW[p.kind] ?? [];
+HOW.heavyEq = [...HOW.eq];
 export interface PartSpec { id: string; kind: PartKind; ref: string; name: string; mass: number; tip: string }
 const part = (id: string, kind: PartKind, ref: string, name: string, mass: number, tip: string): PartSpec => ({ id, kind, ref, name, mass, tip });
 export const PARTS: PartSpec[] = [

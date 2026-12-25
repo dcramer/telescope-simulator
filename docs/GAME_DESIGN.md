@@ -53,7 +53,7 @@ Magnification, field of view and brightness all come from the real formulas, so 
 
 ### Handling gear
 
-Everything is carried by hand, and you see your hands do it. Big tubes, mounts and tripods take both arms. Small things take one
+Everything is carried by hand, and your arms are always in view. Big tubes, mounts and tripods take both arms. Small things take one
 hand each. **Q** puts something down where you stand, and you can pick it up again. There are no quick swaps.
 
 - **The shed:** all the gear lives in a walk-in shed beside the pad. Tubes and the parts case are on the bench, weights under it,
@@ -161,7 +161,7 @@ The screen shows the yard and nothing else, with four small exceptions: a thin o
 |---|---|
 | What to do next, what to look at, what you have seen | The Field Guide, which you take out of your pocket |
 | What time is it? | The watch on your wrist |
-| Where is north? | The compass from the shed. Its star marks true north |
+| Where is north? | The compass ring on your watch, or the compass from the shed. The star marks true north |
 | Is it level? | The bubble on the tripod |
 | Is it balanced? | Which way the scope swings |
 | Is it polar aligned? | The etched reticle in the polar scope |

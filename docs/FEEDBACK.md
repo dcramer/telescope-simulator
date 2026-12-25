@@ -48,6 +48,17 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 24 | Maybe choose the Moon: full, or not | Done | None, half or full |
 | 43 | A compass on the watch as well | In progress | |
 | 44 | See your arms all the time, as in other first-person games | In progress | |
+| 45 | Your arm must cover the highlight outline, not sit under it | In progress | |
+| 46 | The bubble level does not look real | In progress | |
+| 47 | How am I supposed to know which star is Polaris? | In progress | |
+| 48 | Rough alignment first: point the mount north by compass, set the altitude scale, then fine-tune | In progress | |
+| 49 | You must not be able to look through the telescope while carrying something with both hands | In progress | |
+| 50 | The whiteboard should be gear notes | In progress | |
+| 51 | With a filter in one hand you can take an eyepiece out but not put it back | In progress | |
+| 52 | The hand controller should be a thing you plug into the mount | In progress | |
+| 53 | Balancing: choose one weight at a time. Another weight blocks it and is not pushed along | In progress | |
+| 54 | The sky needs to look more real | In progress | |
+| 55 | The Moon may be too bright | In progress | |
 
 ## Later
 

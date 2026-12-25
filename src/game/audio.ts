@@ -3,7 +3,7 @@ import { clamp, lerp } from '../core/noise';
 export type Surface = 'grass' | 'stone' | 'wood' | 'concrete' | 'tile' | 'rug';
 export type Material = 'metal' | 'glass' | 'wood' | 'plastic' | 'rubber';
 export type Zone = 'outside' | 'shed' | 'living' | 'kitchen' | 'bed' | 'bath' | 'den';
-export type GearKind = 'base' | 'head' | 'weight' | 'scope' | 'finder' | 'diagonal' | 'barlow' | 'eyepiece' | 'filter' | 'mask';
+export type GearKind = 'base' | 'head' | 'weight' | 'scope' | 'finder' | 'diagonal' | 'barlow' | 'eyepiece' | 'filter' | 'mask' | 'control';
 export interface Point { x: number; y: number; z: number }
 export interface SoundContext { pos: Point; yaw: number; zone: Zone; doorOpen: boolean; breeze: number }
 
@@ -54,6 +54,7 @@ const ATTACH: Record<GearKind, Layer[]> = {
   head: [['metal-big', 0.24, 0, 0.95], ['knob', 0.13, 0.2, 0.95], ['knob', 0.1, 0.42, 1.02]],
   weight: [['metal-big', 0.24, 0, 1.12], ['thread', 0.07, 0.16, 0.8], ['knob', 0.12, 0.42, 0.9]],
   scope: [['tap', 0.26, 0, 0.7], ['metal-mid', 0.16, 0.03, 0.95], ['knob', 0.13, 0.26, 1], ['knob', 0.1, 0.48, 1.06]],
+  control: [['tap', 0.1, 0, 1.5], ['latch', 0.12, 0.07, 1.5]],
   finder: [['tap', 0.2, 0, 1.05], ['latch', 0.1, 0.09, 1.15], ['knob', 0.08, 0.26, 1.2]],
   diagonal: [['tap', 0.18, 0, 1.15], ['metal-small', 0.045, 0.03, 0.9], ['knob', 0.08, 0.2, 1.25]],
   barlow: [['tap', 0.16, 0, 1.3], ['metal-small', 0.04, 0.03, 1], ['knob', 0.07, 0.2, 1.3]],
@@ -66,6 +67,7 @@ const DETACH: Record<GearKind, Layer[]> = {
   head: [['knob', 0.13, 0, 0.95], ['knob', 0.1, 0.18, 1], ['metal-mid', 0.17, 0.36, 0.95]],
   weight: [['knob', 0.12, 0, 0.9], ['thread', 0.07, 0.12, 0.85], ['metal-mid', 0.15, 0.36, 1.1]],
   scope: [['knob', 0.13, 0, 1], ['knob', 0.1, 0.2, 1.05], ['tap', 0.2, 0.38, 0.8]],
+  control: [['latch', 0.1, 0, 1.4], ['tap', 0.07, 0.08, 1.6]],
   finder: [['knob', 0.08, 0, 1.2], ['tap', 0.13, 0.15, 1.1]], diagonal: [['knob', 0.08, 0, 1.25], ['tap', 0.11, 0.15, 1.2]], barlow: [['knob', 0.07, 0, 1.3], ['tap', 0.1, 0.14, 1.35]], eyepiece: [['knob', 0.08, 0, 1.3], ['tap', 0.1, 0.14, 1.3]],
   filter: [['thread', 0.07, 0, 1.3], ['thread', 0.05, 0.24, 1.2], ['glass', 0.02, 0.42, 1.3]], mask: [['plastic', 0.13, 0, 1], ['plastic', 0.07, 0.06, 1.15]],
 };

@@ -1,3 +1,4 @@
+import { traced } from '../world/traced';
 import * as THREE from 'three';
 import { Kit, box, canvasTex, cyl, extrude, knurl, metricUV, puck, rbox, tube, turned } from '../core/kit';
 import { mats } from './materials';
@@ -158,6 +159,27 @@ export function buildWeight(kg: number) {
   k.add(decal(`${kg} kg`, 0.08, 0.03, { color: '#d8d8d8', size: 0.8 }), wrap(r, t * 0.55, r * 1.1, 0), 0, 0, 0); return k.build();
 }
 
+/** The glass of a round spirit level: a shallow dome over green liquid, two rings printed on it, and an air bubble pressed up against the inside. */
+function vial(br: number, bub: THREE.Object3D, bz: number) {
+  const u = { value: new THREE.Vector2() }, m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 }), dome: THREE.Vector2[] = []; for (let i = 0; i <= 14; i++) { const r = i / 14; dome.push(new THREE.Vector2(Math.max(1e-5, r * br), 0.0017 * (1 - r * r))); }
+  m.onBeforeCompile = (s) => { traced(s); s.uniforms.uBub = u; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDisc;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvDisc = position.xz/${br.toFixed(5)};`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDisc; uniform vec2 uBub; float vGlint = 0.0; vec3 vLiquid = vec3(0.0);').replace('#include <color_fragment>', `
+      float vr = length(vDisc), px = fwidth(vr)+1e-4; vec2 q = (vDisc-uBub)/0.33; float d = length(q), aa = fwidth(d)+1e-4, inB = 1.0-smoothstep(1.0-aa,1.0+aa,d); vec2 n = q/max(d,1e-3);
+      // liquid: deeper and darker towards the wall, with light gathering on the side away from the lamp
+      vec3 liq = mix(vec3(0.47,0.66,0.05), vec3(0.13,0.25,0.012), smoothstep(0.45,1.0,vr)); liq *= 0.82+0.3*smoothstep(-0.7,0.9,vDisc.y);
+      liq *= 1.0-0.34*(1.0-smoothstep(0.7,1.25,length((vDisc-uBub-vec2(0.05,0.075))/0.33)))*(1.0-inB); // the bubble's shadow on the floor of the vial
+      // air: you see the floor through it, slightly shrunk and paler, inside a dark bent rim
+      vec3 air = mix(vec3(0.60,0.76,0.24), vec3(0.44,0.60,0.10), smoothstep(0.0,0.8,d)); air *= 1.0-0.82*smoothstep(0.70,0.93,d); air += vec3(0.75,0.88,0.42)*exp(-pow((d-0.80)/0.075,2.0))*pow(max(0.0,dot(n,vec2(0.45,0.89))),2.0);
+      diffuseColor.rgb = mix(liq, air, inB); vGlint = inB*(exp(-dot(q+vec2(0.34,0.40),q+vec2(0.34,0.40))/0.012)+0.35*exp(-dot(q+vec2(0.12,0.56),q+vec2(0.12,0.56))/0.006));
+      float ring = max(1.0-smoothstep(0.016,0.016+px,abs(vr-0.40)), 1.0-smoothstep(0.011,0.011+px,abs(vr-0.70))); diffuseColor.rgb *= 1.0-0.93*ring; vLiquid = diffuseColor.rgb;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight += vLiquid*0.012+vGlint*(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*1.6;\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => 'vial' + br; const g = new THREE.Mesh(new THREE.LatheGeometry(dome.reverse(), 48), m); g.receiveShadow = true; g.onBeforeRender = () => { u.value.set(bub.position.x / br, (bub.position.z - bz) / br); }; return g;
+}
+/** The latitude scale on the side of an equatorial mount, in degrees up from level. A red pointer on the tilting part shows the setting. */
+function latitudeScale(z: number) {
+  const t = canvasTex(1024, 1024, (c) => { c.fillStyle = '#101113'; c.fillRect(0, 0, 1024, 1024); c.translate(512, 512); c.strokeStyle = c.fillStyle = '#ece9df'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; for (const r of [497]) { c.beginPath(); c.arc(0, 0, r, -Math.PI / 2, 0); c.stroke(); } for (let d = 0; d <= 90; d++) { const a = d * Math.PI / 180, C = Math.cos(a), S = -Math.sin(a), l = d % 10 ? d % 5 ? 26 : 44 : 60; c.lineWidth = d % 5 ? 2.5 : 5; c.beginPath(); c.moveTo(C * 497, S * 497); c.lineTo(C * (497 - l), S * (497 - l)); c.stroke(); if (d % 10 === 0 && d > 0 && d < 90) { c.save(); c.translate(C * 392, S * 392); c.font = '700 62px "B612"'; c.fillText(String(d), 0, 0); c.restore(); } } });
+  return { m: new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.5 }), g: new THREE.CircleGeometry(0.088 * z, 64, 0, Math.PI / 2).rotateY(H) };
+}
 export interface BaseModel { group: THREE.Group; top: THREE.Object3D; bubble?: THREE.Object3D; bubbleR?: number; view?: THREE.Object3D }
 export function buildTripod(heavy: boolean): BaseModel {
   const M = mats(), k = new Kit(), top = heavy ? 0.78 : 0.82, R = heavy ? 0.62 : 0.54, lr = heavy ? 0.034 : 0.0255, hub = heavy ? 0.13 : 0.1, plate = heavy ? 0.022 : 0.016;
@@ -175,12 +197,14 @@ export function buildTripod(heavy: boolean): BaseModel {
   const ty = top - 0.045 + (0.03 - (top - 0.045)) * 0.52; k.add(M.black, turned([[0, ty + 0.004], [0.13, ty + 0.004], [0.136, ty + 0.008], [0.136, ty + 0.02], [0.133, ty + 0.02], [0.133, ty + 0.01], [0, ty + 0.01]], 60)); k.add(M.steel, cyl(0.006, 0.006, top - ty, 14), 0, (top + ty) / 2, 0); k.add(M.blackGloss, knurl(0.028, 0.02, 14, 0.003), 0, ty - 0.012, 0);
   // north marker, and a bullseye bubble on a lip facing the observer
   k.add(M.steel, cyl(0.006, 0.006, 0.022, 16), 0, top + 0.004, -hub * 0.86); k.add(decal('N', 0.02, 0.02, { color: '#fff', size: 0.9 }), new THREE.PlaneGeometry(0.018, 0.018).rotateX(-H), 0, top + 0.0006, -hub * 0.62);
-  const bz = hub + 0.028, br = 0.017; k.add(M.black, rbox(0.052, plate, 0.075, 0.006), 0, top - plate / 2, bz - 0.012); k.add(M.steel, turned([[br, 0], [br + 0.006, 0], [br + 0.006, 0.009], [br + 0.004, 0.011], [br, 0.011]], 48), 0, top, bz); k.add(M.bubble, puck(br, 0.008), 0, top + 0.004, bz); k.add(M.flock, new THREE.RingGeometry(0.0062, 0.0069, 40).rotateX(-H), 0, top + 0.0098, bz); k.add(M.flock, new THREE.RingGeometry(0.0118, 0.0123, 40).rotateX(-H), 0, top + 0.0098, bz);
-  const group = k.build(), t = frame(0, top, 0), bub = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 20, 14).scale(1, 0.3, 1), M.air); bub.position.set(0, top + 0.0092, bz); const v = frame(0, top + 0.14, bz + 0.05); v.lookAt(0, top, bz); group.add(t, bub, v); return { group, top: t, bubble: bub, bubbleR: br - 0.006, view: v };
+  const bz = hub + 0.028, br = 0.017; k.add(M.black, rbox(0.052, plate, 0.075, 0.006), 0, top - plate / 2, bz - 0.012); k.add(M.steel, turned([[br, 0], [br + 0.006, 0], [br + 0.006, 0.009], [br + 0.004, 0.011], [br, 0.011]], 48), 0, top, bz); for (let i = 0; i < 3; i++) { const a = i * 2.0944 + 0.5236; k.add(M.blackGloss, puck(0.0021, 0.0022, 0.0005, 6), Math.cos(a) * (br + 0.0037), top + 0.0108, bz + Math.sin(a) * (br + 0.0037)); }
+  const group = k.build(), t = frame(0, top, 0), bub = new THREE.Object3D(), glass = vial(br, bub, bz); glass.position.set(0, top + 0.0086, bz); group.add(glass); bub.position.set(0, top + 0.0092, bz); const v = frame(0, top + 0.14, bz + 0.05); v.lookAt(0, top, bz); group.add(t, bub, v); return { group, top: t, bubble: bub, bubbleR: br - 0.006, view: v };
 }
 
 export interface HeadModel { group: THREE.Group; az: THREE.Object3D; alt: THREE.Object3D; ra: THREE.Object3D; dec: THREE.Object3D; saddle: THREE.Object3D; bar?: THREE.Object3D; polar?: THREE.Object3D; knob?: THREE.Object3D }
 /** German equatorial: `alt` tips the polar axis (local +Y), `ra` turns about it, `dec` turns about local +X, the tube rides at +X and weights at -X. */
+/** The hand controller's socket on an equatorial mount, before scaling. */
+export const PORT = { x: 0.03, y: 0.0125, z: 0.062 };
 export function buildEq(heavy: boolean, saddleX: number, lat: number): HeadModel {
   const M = mats(), g = new THREE.Group(), z = heavy ? 1.42 : 1, body = heavy ? M.cream : M.cream, az = new THREE.Group(), alt = new THREE.Group(), ra = new THREE.Group(), dec = new THREE.Group(); const hy = 0.17 * z; // height of the altitude hinge
   const kb = new Kit(); kb.add(M.black, turned([[0, 0], [0.062 * z, 0], [0.064 * z, 0.003], [0.064 * z, 0.022 * z], [0.056 * z, 0.03 * z], [0, 0.03 * z]], 64)); 
@@ -188,11 +212,13 @@ export function buildEq(heavy: boolean, saddleX: number, lat: number): HeadModel
     // azimuth bolts push on the peg, altitude bolts tip the head
     kb.add(M.steel, cyl(0.0045 * z, 0.0045 * z, 0.07 * z, 12), s * 0.045 * z, 0.045 * z, -0.066 * z, [0, 0, H]); kb.add(M.blackGloss, knurl(0.013 * z, 0.018 * z, 14, 0.0018), s * 0.088 * z, 0.045 * z, -0.066 * z, [0, 0, H]); }
   kb.add(body, rbox(0.09 * z, 0.05 * z, 0.045 * z, 0.006), 0, 0.045 * z, -0.045 * z); for (const s of [-1, 1]) { kb.add(M.steel, cyl(0.005 * z, 0.005 * z, 0.09 * z, 12), 0, 0.085 * z, s * 0.075 * z, [s * 0.75, 0, 0]); kb.add(M.blackGloss, tube([[-0.024 * z, 0.057 * z, s * 0.104 * z], [0, 0.0535 * z, s * 0.106 * z], [0.024 * z, 0.057 * z, s * 0.104 * z]], 0.006 * z, 12, 10)); }
+  { const L = latitudeScale(z); kb.add(L.m, L.g, 0.0665 * z, hy, 0); kb.add(M.black, new THREE.CylinderGeometry(0.0885 * z, 0.0885 * z, 0.004 * z, 48, 1, false, 0, H).rotateZ(-H).rotateX(Math.PI), 0.0643 * z, hy, 0); }
+  kb.add(M.blackGloss, rbox(0.018, 0.013, 0.012, 0.002), PORT.x * z, PORT.y * z, (PORT.z - 0.004) * z); kb.add(M.gold, rbox(0.011, 0.007, 0.0006, 0.0002), PORT.x * z, PORT.y * z, (PORT.z + 0.0021) * z); // the hand controller plugs in here
   kb.add(M.bubble, puck(0.007, 0.004), 0.03 * z, 0.073 * z, -0.045 * z); az.add(kb.build());
   // polar housing
   const ka = new Kit(); ka.add(body, turned([[0.03, -0.11], [0.04, -0.108], [0.043, -0.1], [0.043, 0.012], [0.052, 0.02], [0.052, 0.05], [0.05, 0.053], [0, 0.053]].map(([a, b]) => [a * z, b * z] as [number, number]), 64)); ka.add(M.black, turned([[0.024, -0.135], [0.029, -0.135], [0.03, -0.132], [0.03, -0.11]].map(([a, b]) => [a * z, b * z] as [number, number]), 48)); ka.add(M.glass, new THREE.CircleGeometry(0.022 * z, 32).rotateX(H), 0, -0.128 * z, 0); ka.add(M.anod, turned([[0.0305, -0.128], [0.0312, -0.127], [0.0312, -0.123], [0.0305, -0.122]].map(([a, b]) => [a * z, b * z] as [number, number]), 48));
   ka.add(body, rbox(0.082 * z, 0.05 * z, 0.05 * z, 0.006), 0, -0.02 * z, 0); ka.add(M.black, rbox(0.055 * z, 0.09 * z, 0.05 * z, 0.006), 0, -0.02 * z, -0.058 * z); // motor box
-  ka.add(decal('RA', 0.03, 0.015, { color: '#333', size: 0.8 }), new THREE.PlaneGeometry(0.03, 0.015), 0, 0.0, 0.0432 * z); alt.add(ka.build()); alt.position.y = hy; alt.rotation.x = -(H - lat);
+  ka.add(decal('RA', 0.03, 0.015, { color: '#333', size: 0.8 }), new THREE.PlaneGeometry(0.03, 0.015), 0, 0.0, 0.0432 * z); ka.add(M.redGlow2, extrude([[-0.0022, 0.012], [0.0022, 0.012], [0.0022, 0.072], [0, 0.079], [-0.0022, 0.072]].map(([a, b]) => [a * z, b * z] as [number, number]), 0.0016, 0.0002), 0.0692 * z, 0, 0, [0, H, 0]); alt.add(ka.build()); alt.position.y = hy; alt.rotation.x = -(H - lat);
   const polar = frame(0, -0.17 * z, 0); alt.add(polar);
   const circle = (n: string) => { const t = canvasTex(2048, 64, (c) => { c.fillStyle = '#141517'; c.fillRect(0, 0, 2048, 64); c.fillStyle = c.strokeStyle = '#e8e8e8'; c.font = '700 26px "B612 Mono"'; c.textAlign = 'center'; for (let i = 0; i < 144; i++) { const x = i / 144 * 2048; c.fillRect(x, 0, 2, i % 6 ? 12 : 22); if (i % 6 === 0) c.fillText(n === 'ra' ? String(i / 6) : String(Math.abs(90 - Math.abs(i * 2.5 - 180)) | 0), x + 1, 52); } }); return new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.45 }); };
   // RA axis head and declination housing

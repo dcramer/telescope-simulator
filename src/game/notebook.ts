@@ -8,7 +8,7 @@ import { limitMag } from '../core/optics';
 type Tab = 'sky' | 'gear' | 'nights' | 'keys';
 const TABS: [Tab, string][] = [['sky', 'What to look at'], ['gear', 'Gear'], ['nights', 'Nights'], ['keys', 'Keys and settings']];
 const up1 = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
-const KEYS: [string, string][] = [['W A S D', 'walk, or move the view'], ['Shift', 'run, or move slowly while adjusting'], ['E', 'use the outlined thing, or step back'], ['X', 'take a part off'], ['Tab', 'open or close this guide'], ['Q', 'put down what you hold'], ['C', 'crouch or stand up'], ['V', 'look at your watch'], ['L', 'headlamp: red, white, off. Get it from the shed first'], ['F', 'flashlight on or off, while you hold it'], ['T', 'laser pointer on or off. It points at your target, or where you look if you have none. In real life, never point one near aircraft'], ['G', 'use the hand controller on an equatorial mount'], ['N', 'show or hide constellation lines'], ['Right mouse', 'zoom in, which makes small parts easier to pick']];
+const KEYS: [string, string][] = [['W A S D', 'walk, or move the view'], ['Shift', 'run, or move slowly while adjusting'], ['E', 'use the outlined thing, or step back'], ['X', 'take a part off'], ['Tab', 'open or close this guide'], ['Q', 'put down what you hold'], ['C', 'crouch or stand up'], ['V', 'look at your watch, which has a compass'], ['L', 'headlamp: red, white, off. Get it from the shed first'], ['F', 'flashlight on or off, while you hold it'], ['T', 'laser pointer on or off. It points at your target, or where you look if you have none. In real life, never point one near aircraft'], ['G', 'use the hand controller, once it is plugged into an equatorial mount'], ['R', 'screw a filter into an eyepiece, or take it off, while you hold them'], ['N', 'show or hide constellation lines'], ['Right mouse', 'zoom in, which makes small parts easier to pick']];
 const EYE_KEYS: [string, string][] = [['Scroll', 'focus. Hold Shift to focus slowly'], ['F', 'switch between finder and eyepiece'], ['R', 'hold it and press W A S D to line up the mirrors']];
 
 /** The Field Guide. It holds everything a HUD would otherwise shout at you. */
@@ -21,7 +21,7 @@ export class Notebook {
   }
   toggle(to = !this.open) { if (to === this.open) return; this.open = to; const g = this.g; g.paused = to; g.sound.page(); this.el.hidden = !to; if (to) { document.exitPointerLock?.(); this.draw(); (this.el.querySelector('.tabs [aria-selected=true]') as HTMLElement)?.focus({ preventScroll: true }); } else g.lock(); }
   private act(a: string, v: string) {
-    const g = this.g; if (a === 'tab') this.tab = v as Tab; else if (a === 'target') g.target = g.target?.id === v ? null : TARGETS.find((t) => t.id === v)!; else if (a === 'laser') { g.laser = true; return this.toggle(false); } else if (a === 'tidy') g.tidy();
+    const g = this.g; if (a === 'tab') this.tab = v as Tab; else if (a === 'target') g.target = g.target?.id === v ? null : TARGETS.find((t) => t.id === v)!; else if (a === 'laser') { g.laser = true; return this.toggle(false); } else if (a === 'show') { g.target = TARGETS.find((t) => t.id === v)!; g.laser = true; return this.toggle(false); } else if (a === 'tidy') g.tidy();
     
     else if (a === 'night') g.setNight(v); else if (a === 'wait') g.wait(+v); else if (a === 'lesson') { this.toggle(false); g.startLesson(v); return; } else if (a === 'quit') { this.toggle(false); document.exitPointerLock?.(); return this.quit(); } g.sound.click(); this.draw();
   }
@@ -31,7 +31,7 @@ export class Notebook {
   }
   private left() {
     const g = this.g, steps = g.lesson.steps(g.rig, g.progress), i = steps.findIndex((s) => !s.done), n = steps[i], ms = g.sky.eph.ms;
-    return `<h2>${g.lesson.title}</h2><p class="soft">${localDate(ms)}, ${localTime(ms)}</p>` + (n ? `<div class="next"><b>${n.text}</b><p>${n.how}</p><p class="why">${n.why}</p></div>` : `<div class="next"><b>${steps.length ? 'All done' : 'Free play'}</b><p>${steps.length ? 'Choose something else to look at from the list on the right.' : 'Take a tripod or base from the shed to the stone patio. The Gear page shows which parts go together.'}</p></div>`)
+    return `<h2>${g.lesson.title}</h2><p class="soft">${localDate(ms)}, ${localTime(ms)}</p>` + (n ? `<div class="next"><b>${n.text}</b><p>${n.how}</p><p class="why">${n.why}</p>${n.show && g.settings.help !== 'purist' ? `<button class="act" data-do="show" data-v="${n.show}">Show me ${n.show} with the laser</button>` : ''}</div>` : `<div class="next"><b>${steps.length ? 'All done' : 'Free play'}</b><p>${steps.length ? 'Choose something else to look at from the list on the right.' : 'Take a tripod or base from the shed to the stone patio. The Gear page shows which parts go together.'}</p></div>`)
       + `<ul class="steps">${steps.map((s, k) => `<li class="${s.done ? 'done' : k === i ? 'now' : ''}">${s.text}</li>`).join('')}</ul>`;
   }
   private sky() {

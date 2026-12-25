@@ -20,6 +20,7 @@ export const TARGETS: Target[] = [
   p('Venus', 0.5, '50x and up', 'Bright white, with no surface detail. It has phases, like the Moon.'),
   p('Uranus', 0.06, '150x and up', 'A tiny pale blue-green disc. Stars stay points, so this is how you tell it apart.'),
   p('Neptune', 0.04, '200x and up', 'A very small blue dot. It is hard to find and shows no detail.'),
+  { id: 'Polaris', name: 'Polaris', sub: 'the North Star', kind: 'double', ra: 37.9546, dec: 89.2641, mag: 2, size: 0.3, power: '80x and up', see: 'It is due north and does not seem to move all night. A telescope shows a faint second star beside it.' },
   { id: 'Albireo', name: 'Albireo', sub: 'Beta Cygni', kind: 'double', ra: 292.6803, dec: 27.9597, mag: 3.1, size: 0.6, power: '30x to 100x', see: 'One gold star and one blue star, side by side.' },
   { id: 'Mizar', name: 'Mizar and Alcor', sub: 'Zeta Ursae Majoris', kind: 'double', ra: 200.9814, dec: 54.9254, mag: 2.2, size: 12, power: '50x and up', see: 'You can see Mizar and Alcor without a telescope. Through one, Mizar turns out to be two stars.' },
   { id: 'Almach', name: 'Almach', sub: 'Gamma Andromedae', kind: 'double', ra: 30.9748, dec: 42.3297, mag: 2.3, size: 0.2, power: '80x and up', see: 'A gold star with a smaller blue star close beside it.' },

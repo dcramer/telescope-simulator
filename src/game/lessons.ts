@@ -1,11 +1,12 @@
 import type { Rig } from '../gear/rig';
 import { SCOPES, type HeadId, type ScopeId } from '../gear/specs';
 import { DEG } from '../core/noise';
+import { SITE } from '../sky/ephem';
 import { MakeTime, SearchMoonPhase } from 'astronomy-engine';
 
 export interface Progress { finderAligned: boolean; polarDone: boolean; logged: Set<string>; focused: boolean; lightsOut: boolean; lit: string[]; adapted: number; lookedAt: string; usedPowers: number; usedMask: boolean; /** what is worth looking at on the night you chose */ plan?: Goal[] }
 export interface Goal { id: string; name: string; where: string; why: string }
-export interface Step { text: string; how: string; why: string; done: boolean }
+export interface Step { text: string; how: string; why: string; done: boolean; /** something the laser can show you for this step */ show?: string }
 export interface Lesson { id: string; title: string; blurb: string; night: string; target: string; steps: (r: Rig, p: Progress) => Step[] }
 
 export interface Night { id: string; name: string; note: string; ms: () => number; warm: boolean }
@@ -31,7 +32,7 @@ export const NIGHTS: Night[] = [
   { id: 'summer', name: 'Milky Way', note: '21 July 2020. No Moon. The brightest part of the Milky Way is in the south.', ms: () => Date.UTC(2020, 6, 22, 4, 45), warm: true },
   { id: 'tonight', name: 'Tonight', note: 'The real sky for today, seen from the yard.', ms: () => 0, warm: true },
 ];
-const s = (done: boolean, text: string, how: string, why: string): Step => ({ done, text, how, why });
+const s = (done: boolean, text: string, how: string, why: string, show?: string): Step => ({ done, text, how, why, show });
 
 /** Turn off everything that lights the pad. The step names the lights that are still on. */
 export function lightsStep(p: Progress): Step {
@@ -48,16 +49,19 @@ export function setupSteps(r: Rig, p: Progress, scope: ScopeId, head: HeadId | '
     out.push(s(r.base === base, `Put the ${head === 'heavyEq' ? 'heavy ' : ''}tripod on the stone patio`, 'Go out of the back door and across the lawn to the shed. The tripods are on the right as you walk in.', 'Stone is firm. On grass, the legs can sink and move the telescope.'));
     out.push(s(r.base === base && r.tiltAngle < 0.22 * DEG, 'Level the tripod', 'Look at the tripod and press E. Adjust the legs until the bubble is inside the ring.', eq ? 'It is more stable when level, and polar aligning is easier.' : 'It is more stable when level, and the telescope turns evenly.'));
     out.push(s(r.head === head, `Put the ${head === 'heavyEq' ? 'heavy ' : ''}${eq ? 'equatorial mount' : 'alt-az head'} on the tripod`, 'It is on the crates, on the left as you walk into the shed.', eq ? 'This mount can follow the stars as they move across the sky.' : 'It moves up, down, left and right. It does not follow the stars, so you have to.'));
-    if (eq) out.push(s(r.head === head && r.weights.length >= (scope === 'sct14' ? 3 : scope === 'sct8' ? 2 : 1), `Put ${scope === 'sct14' ? 'all three counterweights' : scope === 'sct8' ? 'both counterweights' : 'a counterweight'} on the bar`, 'They are on the shelf under the bench in the shed. The board in the shed shows how much each telescope needs.', 'Always add the weights before the telescope. Without them, the telescope swings down and hits the tripod.'));
+    if (eq) { const on = r.head === head;
+      out.push(s(on && r.facingNorth, 'Point the mount north', 'Look at the mount and press E. Turn it until the star on your watch’s compass is at the top. N on a compass is magnetic north, which is a little off here. The star is true north.', 'This gets the mount close to Polaris, the North Star. Polaris is not very bright. To find it, follow the two stars at the front of the Big Dipper’s bowl.', 'Polaris'));
+      out.push(s(on && r.latitudeSet, `Set the mount’s scale to ${Math.round(SITE.lat)}`, `The scale is on the side of the mount. Press W and S until the red pointer is at ${Math.round(SITE.lat)}.`, `Polaris is as high in the sky as your latitude. This yard is ${Math.round(SITE.lat)} degrees north, so Polaris is ${Math.round(SITE.lat)} degrees up.`)); }
+    if (eq) out.push(s(r.head === head && r.weights.length >= (scope === 'sct14' ? 3 : scope === 'sct8' ? 2 : 1), `Put ${scope === 'sct14' ? 'all three counterweights' : scope === 'sct8' ? 'both counterweights' : 'a counterweight'} on the bar`, 'They are on the shelf under the bench in the shed. The gear notes on the shed wall say how much each telescope needs.', 'Always add the weights before the telescope. Without them, the telescope swings down and hits the tripod.'));
   }
   out.push(s(on, `Put the ${S.name} telescope on the ${head ? 'mount' : 'base'}`, scope === 'dob' ? 'It is the tall blue tube standing on the right in the shed.' : 'It is on the bench in the shed.', S.note));
   if (S.diagonal) out.push(s(on && r.diagonal, 'Put in the star diagonal', 'It is in the black case on the bench. It goes in the back of the telescope.', 'It has a mirror that turns the light 90 degrees, so you can look down instead of bending under the telescope.'));
   out.push(s(on && !!r.finder, 'Put on a finder', 'There are three in the black case. The 8x50 makes faint stars easiest to see. Its view is upside down, which is normal.', 'The telescope shows a very small piece of sky. The finder shows a bigger piece, so you can aim.'));
   const low = scope === 'sct14' ? '40' : '32';
   out.push(s(on && !!r.eyepiece, 'Put in a low-power eyepiece', `Use the ${low} mm. The bigger the number, the lower the magnification.`, 'Low power shows more sky at once, so it is easier to find things.'));
-  if (eq) out.push(s(on && r.balanced, 'Balance the mount', 'Look at the counterweights and press E to unlock the mount. Slide the weights, then the telescope, until it stays level by itself. Then lock it again.', 'The motor is small. If one side is heavier, it struggles and the view jumps.'));
+  if (eq) out.push(s(on && r.balanced, 'Balance the mount', 'Look at the counterweights and press E to unlock the mount. Press W and S to choose a weight or the telescope, and A and D to slide it. When it stays level by itself, press E to lock the mount.', 'The motor is small. If one side is heavier, it struggles and the view jumps.'));
   out.push(s(on && !r.capOn, 'Take off the dust cap', 'Look at the front of the telescope and press E.', 'With the cap on, you see nothing. In real life, never point a telescope at the Sun. It can blind you.'));
-  if (eq) out.push(s(p.polarDone && r.polarError() < 0.25 * DEG, 'Polar align the mount', 'Look at the mount and press E to look through its polar scope. First turn the mount to face north. The compass from the shed helps: the star on it marks true north. Then move Polaris, the North Star, into the small circle.', 'The polar scope is a tiny telescope inside the mount, so the dust cap does not matter. The sky turns around a point very close to Polaris. When the mount points there, it can follow the stars.'));
+  if (eq) out.push(s(p.polarDone && r.polarError() < 0.25 * DEG, 'Polar align the mount', 'Look at the mount and press E to look through its polar scope. Polaris is the brightest star in there. Use W A S D to put it in the small circle.', 'The polar scope is a tiny telescope inside the mount, so the dust cap does not matter. The sky turns around a point very close to Polaris. When the mount points there, it can follow the stars.', 'Polaris'));
   out.push(s(p.finderAligned, 'Line up the finder', 'A finder never goes on straight. Put something bright in the middle of the eyepiece. Then press F for the finder, hold Shift, and use W A S D to centre the same thing. The red light on the radio mast in the south works well, because it does not move.', 'Until you do this, what you centre in the finder will not be in the eyepiece.'));
   if (on && Math.hypot(r.mirrors.x, r.mirrors.y) > 0.12) out.push(s(false, 'Line up the mirrors', 'A knock moved them. Point at a bright star and scroll until it is a blurred disc. Hold R and use W A S D until the dark hole is in the middle.', 'When the mirrors are out of line, stars grow tails and planets look soft.'));
   return out;
@@ -74,10 +78,11 @@ export const LESSONS: Lesson[] = [
     seen(p, 'Albireo', 'Look at Albireo', 'It is high in the south-west. Choose it in this guide, then press T for the laser.', 'It looks like one star, but a telescope shows two: one gold and one blue.')] },
   { id: 'north', title: 'A mount that follows the stars', blurb: 'Balance and polar align an equatorial mount, so Saturn stays in view.', night: 'autumn', target: 'Saturn', steps: (r, p) => [...setupSteps(r, p, 'sct8', 'eq'), lightsStep(p),
     s(p.usedMask, 'Focus with the Bahtinov mask', 'It is the slotted disc on the shed bench. Put it on the front of the telescope and point at a bright star. Scroll until the middle line goes through the centre of the X. Then take the mask off.', 'It is hard to judge focus by eye. The mask makes it easy to see.'),
+    s(r.controller, 'Plug in the hand controller', 'It is on the shelf by the shed light switch. Hold it, look at the mount and press E.', 'The mount has motors inside. The controller tells them where to point.'),
     seen(p, 'Saturn', 'Look at Saturn', 'Press G to use the hand controller. Choose a bright star, centre it in the eyepiece, and press G again. Now the controller can find Saturn for you.', 'The controller works out where everything is from that one star. Saturn stays in view, because the mount turns at the same speed as the Earth, in the opposite direction.')] },
   { id: 'faint', title: 'Clusters and nebulae', blurb: 'Turn off the lights, let your eyes adjust and look for faint things.', night: 'summer', target: 'M13', steps: (r, p) => [lightsStep(p),
     s(p.lightsOut && p.adapted > 0.85, 'Wait for your eyes to adjust', 'Stay in the dark for about a minute. In real life it takes 20 to 30 minutes.', 'You will see more and more stars, and then the Milky Way.'), ...setupSteps(r, p, 'dob', ''),
     seen(p, 'M13', 'Look at M13', 'It is almost overhead. Choose it in this guide and press T for the laser. Use the 13 mm eyepiece.', 'It is a ball of several hundred thousand stars, about 22,000 light years away.'),
-    seen(p, 'M27', 'Look at M27', 'It is high in the east. Look at it with and without the nebula filter, which screws into the eyepiece.', 'The filter does not make the nebula brighter. It makes the sky behind it darker.'), seen(p, 'M8', 'Look at M8', 'It is low in the south. Use your lowest power, because it is big.', 'It is a cloud of gas where new stars are forming.')] },
+    seen(p, 'M27', 'Look at M27', 'It is high in the east. Look at it with and without the nebula filter. To fit the filter, hold it and the eyepiece, then press R.', 'The filter does not make the nebula brighter. It makes the sky behind it darker.'), seen(p, 'M8', 'Look at M8', 'It is low in the south. Use your lowest power, because it is big.', 'It is a cloud of gas where new stars are forming.')] },
   { id: 'free', title: 'Free play', blurb: 'Use any gear, on any night.', night: 'chosen', target: '', steps: (r, p) => (r.scope || r.head || r.base ? setupSteps(r, p, r.scope || (r.base === 'dobBase' ? 'dob' : r.head === 'heavyEq' || r.base === 'heavyTripod' ? 'sct14' : 'sct8'), r.base === 'dobBase' ? '' : r.head || (r.base === 'heavyTripod' ? 'heavyEq' : 'eq')).concat(lightsStep(p)) : []) },
 ];

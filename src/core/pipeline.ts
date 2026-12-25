@@ -42,7 +42,7 @@ vec3 toSRGB(vec3 c){ return mix(c*12.92, 1.055*pow(max(c,1e-5), vec3(1.0/2.4)) -
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3, p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
 `;
 
-export const OUTLINE_LAYER = 5;
+export const OUTLINE_LAYER = 5; const FRONT_LAYER = 6;
 /** How many lamps can glow in the air at once. */
 export const AIR = 12;
 /** HDR scene render, contact shadows, bloom and the night-vision grade. */
@@ -160,15 +160,18 @@ export class Pipeline {
       c = toSRGB(agx(c));
       float g = hash12(gl_FragCoord.xy + fract(uTime)*vec2(311.7,173.3)) - 0.5;
       c += g*mix(0.035, 0.012, smoothstep(0.0,0.4,l*2.0));
-      if (uLine > 0.01) { float m0 = texture2D(tMask, vUv).r, e = 0.0; vec2 o = 1.7*max(1.0,uRes.y/1080.0)/uRes; for (int i=0;i<12;i++){ float a = float(i)*0.5236; e = max(e, texture2D(tMask, vUv+vec2(cos(a),sin(a))*o).r); } c = mix(c, vec3(1.0,0.93,0.78), clamp(e-m0,0.0,1.0)*uLine*0.9); }
+      if (uLine > 0.01) { vec2 mk = texture2D(tMask, vUv).rg; float m0 = mk.r, e = 0.0; vec2 o = 1.7*max(1.0,uRes.y/1080.0)/uRes; for (int i=0;i<12;i++){ float a = float(i)*0.5236; e = max(e, texture2D(tMask, vUv+vec2(cos(a),sin(a))*o).r); } c = mix(c, vec3(1.0,0.93,0.78), clamp(e-m0,0.0,1.0)*(1.0-mk.g)*uLine*0.9); }
       gl_FragColor = vec4(c*(1.0-uFade), 1.0);
     }`, { tC: { value: null }, tBloom: { value: null }, tAO: { value: null }, tMask: { value: null }, tAir: { value: null }, tRef: { value: null }, uLine: { value: 0 }, uExp: { value: 1 }, uBloom: { value: 0.1 }, uTime: { value: 0 }, uPurk: { value: 0 }, uFade: { value: 0 }, uVig: { value: 1 }, uDaz: { value: 0 }, uRes: { value: new THREE.Vector2() } });
 
   /** Object to draw a thin outline around, if any. */
-  outline: THREE.Object3D[] = []; private mask = new THREE.WebGLRenderTarget(4, 4, { samples: 4 }); private maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }); private glow = 0;
+  outline: THREE.Object3D[] = [];
+  /** Your arms and what you carry. They cover the outline, because they are nearer. */
+  front: THREE.Object3D[] = []; private frontMat = new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.DoubleSide, depthTest: false }); private mask = new THREE.WebGLRenderTarget(4, 4, { samples: 4 }); private maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }); private glow = 0;
   private drawMask(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     const layers = cam.layers.mask, bg = scene.background; for (const o of this.outline) o.traverse((c) => c.layers.enable(OUTLINE_LAYER));
     cam.layers.set(OUTLINE_LAYER); scene.overrideMaterial = this.maskMat; scene.background = null; const auto = this.r.shadowMap.autoUpdate; this.r.shadowMap.autoUpdate = false; this.r.setRenderTarget(this.mask); this.r.setClearColor(0, 1); this.r.clear(); if (this.outline.length) this.r.render(scene, cam);
+    for (const o of this.front) o.traverse((c) => c.layers.enable(FRONT_LAYER)); cam.layers.set(FRONT_LAYER); scene.overrideMaterial = this.frontMat; if (this.outline.length) this.r.render(scene, cam); for (const o of this.front) o.traverse((c) => c.layers.disable(FRONT_LAYER));
     scene.overrideMaterial = null; scene.background = bg; cam.layers.mask = layers; this.r.shadowMap.autoUpdate = auto; for (const o of this.outline) o.traverse((c) => c.layers.disable(OUTLINE_LAYER));
   }
   constructor(public r: THREE.WebGLRenderer) {

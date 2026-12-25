@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildController, LCD } from '../gear/tools';
+import { LCD } from '../gear/tools';
+import { PAD_REST } from '../gear/rig';
 import { DEG } from '../core/noise';
 import { TARGETS, type Target } from '../sky/catalog';
 import type { Game } from './game';
@@ -10,8 +11,9 @@ const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
 /** The hand controller for the equatorial mounts. It has to know where one star is before it can find anything else. */
 export class Pad {
-  model = buildController(); aligned = false; star: Goal | null = null; waiting = false; goal: Goal | null = null; sel = 0; private shown = ''; private rest = { p: new THREE.Vector3(0, -0.07, 0.115), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2 - 0.12, 0, 0)) };
+  aligned = false; star: Goal | null = null; waiting = false; goal: Goal | null = null; sel = 0; private shown = '';
   constructor(private g: Game) {}
+  get model() { const m = this.g.models.controller; return { group: m.group, ctx: m.extra.ctx as CanvasRenderingContext2D, tex: m.extra.tex as THREE.Texture, tail: m.extra.tail as THREE.Object3D }; }
   reset() { this.aligned = this.waiting = false; this.star = this.goal = null; this.sel = 0; }
   get stage(): Stage { const g = this.g; return this.goal ? 'moving' : !g.progress.polarDone ? 'polar' : this.aligned ? 'list' : this.waiting ? 'centre' : 'star'; }
   /** What can be chosen now, highest first. The current target comes first. */
@@ -20,8 +22,8 @@ export class Pad {
     if (!this.aligned) return g.sky.names.filter((s) => s.mag < 2.3 && s.name !== 'Polaris').map((s) => ({ id: s.name, name: s.name, dir: () => g.sky.eph.toWorld(s.dir) })).filter((s) => { const a = up(s.dir()); return a > 22 && a < 78 && !!g.rig.solve(s.dir(), true); }).sort((a, b) => b.dir().y - a.dir().y).slice(0, 7);
     return TARGETS.map((t) => ({ id: t.id, name: t.name, target: t, dir: () => g.targetDir(t) })).filter((t) => up(t.dir()) > 8).sort((a, b) => (b.id === g.target?.id ? 9 : b.dir().y) - (a.id === g.target?.id ? 9 : a.dir().y));
   }
-  /** Hangs it on the side of the mount, or takes it away with the mount. */
-  hang(on: THREE.Object3D | null) { const m = this.model.group; if (!on) { m.removeFromParent(); return; } if (m.parent !== on) on.add(m); m.position.copy(this.rest.p); m.quaternion.copy(this.rest.q); m.scale.setScalar(1); }
+  /** Hangs it back on the side of the mount. */
+  hang(on: THREE.Object3D) { const m = this.model.group; if (m.parent === on) return; on.add(m); m.position.copy(PAD_REST.p); m.quaternion.copy(PAD_REST.q); m.scale.setScalar(1); }
   key(c: string) {
     const g = this.g, st = this.stage, l = st === 'star' || st === 'list' ? this.list() : [];
     if (c === 'KeyW' || c === 'ArrowUp' || c === 'KeyS' || c === 'ArrowDown') { if (l.length) { this.sel = (this.sel + (c === 'KeyW' || c === 'ArrowUp' ? -1 : 1) + l.length) % l.length; g.sound.click(); } return; }

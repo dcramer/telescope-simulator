@@ -20,7 +20,7 @@ export interface SkyView {
   mirrorX?: number; mirrorY?: number;
   pxPerRad: number; limit: number; starGain: number; gamma: number; psf: number; halo: number;
   defocus: number; obstruction: number; spikes: number; jitter: number; twinkle: number;
-  bahtinov: number; focusShift: number; sky: number; milky: number; deep: number; planet: number; moon: number; uhc: number; colour: number; dark: number;
+  bahtinov: number; focusShift: number; sky: number; milky: number; deep: number; planet: number; moon: number; uhc: number; colour: number; dark: number; depth?: number;
 }
 export const NAKED: SkyView = { pxPerRad: 900, limit: 6, starGain: 0.16, gamma: 0.5, psf: 0.72, halo: 1.6, defocus: 0, obstruction: 0, spikes: 0, jitter: 0, twinkle: 1, bahtinov: 0, focusShift: 0, sky: 1, milky: 0.42, deep: 0.05, planet: 2, moon: 12, uhc: 0, colour: 0.5, dark: 1 };
 
@@ -239,7 +239,7 @@ export class Sky {
     s.uPpr.value = v.pxPerRad; s.uCol.value.set(v.mirrorX ?? 0, v.mirrorY ?? 0); s.uLimit.value = v.limit; s.uGain.value = v.starGain; s.uGamma.value = v.gamma; s.uPsf.value = v.psf; s.uHalo.value = v.halo; s.uDefocus.value = v.defocus; s.uObs.value = v.obstruction;
     s.uSpikes.value = v.spikes; s.uJitter.value = v.jitter; s.uBaht.value = v.bahtinov; s.uShift.value = v.focusShift; s.uTwinkle.value = v.twinkle; s.uRes.value.set(w, h);
     const d = this.domeMat.uniforms; d.uSky.value = v.sky; d.uMilky.value = v.milky; d.uGain.value = eyeGain(this.light.total) * v.dark;
-    this.deep.gain.value = v.deep; this.deep.uhc.value = v.uhc; this.deep.colour.value = v.colour; this.bodies.gain.value = v.planet; this.bodies.moonGain.value = v.moon; this.bodies.show(v.pxPerRad, this.eph);
+    this.deep.gain.value = v.deep; this.deep.uhc.value = v.uhc; this.deep.colour.value = v.colour; this.deep.depth.value = v.depth ?? 0.2; this.bodies.gain.value = v.planet; this.bodies.moonGain.value = v.moon; this.bodies.show(v.pxPerRad, this.eph);
     if (dir) this.updateFaint(dir, fieldDeg, v.limit); else this.faint.geometry.setDrawRange(0, 0), this.faintKey = '';
   }
   depth(t: THREE.Texture | null) { this.starMat.uniforms.tDepth.value = t; this.starMat.uniforms.uUseDepth.value = t ? 1 : 0; }

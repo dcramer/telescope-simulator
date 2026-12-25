@@ -12,22 +12,28 @@ export class DeepSky {
   /** 0..1: how strongly a nebula filter is suppressing everything that is not line emission */
   uhc = { value: 0 };
   colour = { value: 0 };
+  /** 0..1: how much faint structure shows. Grows with aperture and with time spent looking. */
+  depth = { value: 0.5 };
+  private made = new Map<string, { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; d: THREE.Vector3 }>();
   constructor() {
     const geo = new THREE.PlaneGeometry(2, 2);
     for (const s of SMUDGES) {
       const mat = new THREE.ShaderMaterial({
         defines: { KIND: s.kind }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        uniforms: { uP: { value: new THREE.Vector4(...s.p) }, uPA: { value: s.pa * DEG }, uGain: this.gain, uAmp: { value: s.gain }, uTint: { value: new THREE.Color(...(s.tint ?? [0.92, 0.96, 1])) }, uHalf: { value: s.half }, uUhc: this.uhc, uLine: { value: s.line ?? 0 }, uCol: this.colour },
+        uniforms: { uP: { value: new THREE.Vector4(...s.p) }, uPA: { value: s.pa * DEG }, uGain: this.gain, uAmp: { value: s.gain }, uTint: { value: new THREE.Color(...(s.tint ?? [0.92, 0.96, 1])) }, uHalf: { value: s.half }, uUhc: this.uhc, uLine: { value: s.line ?? 0 }, uCol: this.colour, uDepth: this.depth, tMap: { value: null } },
         vertexShader: `varying vec2 vP; varying float vAlt; void main(){ vP=position.xy; vAlt=normalize((modelMatrix*vec4(position,1.0)).xyz-cameraPosition).y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
         fragmentShader: /* glsl */ `
-          varying vec2 vP; varying float vAlt; uniform vec4 uP; uniform float uPA,uGain,uAmp,uHalf,uUhc,uLine,uCol; uniform vec3 uTint;
+          varying vec2 vP; varying float vAlt; uniform vec4 uP; uniform float uPA,uGain,uAmp,uHalf,uUhc,uLine,uCol,uDepth; uniform vec3 uTint; uniform sampler2D tMap;
           ${NOISE}
           void main(){
             float a0 = dot(vP, vec2(sin(uPA),cos(uPA))), b0 = dot(vP, vec2(-cos(uPA),sin(uPA)));
             // x is west, so the major axis at position angle PA (north through east) is (-sin, cos)
             a0 = dot(vP, vec2(-sin(uPA),cos(uPA))); b0 = dot(vP, vec2(cos(uPA),sin(uPA)));
             float r0 = length(vP), I = 0.0;
-            #if KIND == 0
+            #if KIND == 8
+              // a real photograph with its stars taken out, shown as an eye would see it: north up, west to the right
+              vec3 px = texture2D(tMap, vP*0.5+0.5).rgb; float pl = dot(px, vec3(0.3,0.5,0.2)); I = pow(pl, mix(2.1,1.15,uDepth))*1.5*(1.0-smoothstep(0.82,1.0,max(abs(vP.x),abs(vP.y))))*(1.0-smoothstep(0.9,1.05,r0));
+            #elif KIND == 0
               float r = length(vec2(a0,b0/uP.x)), th = atan(b0/uP.x,a0);
               float disk = exp(-r*4.2)*0.42, core = 1.0/(1.0+pow(r/uP.y,2.0)*1.6) * exp(-r*2.5);
               float arms = 0.5+0.5*cos(2.0*th - 7.5*log(max(r,0.02)) + 0.6); arms = mix(1.0, 0.35+1.3*arms*(0.7+0.6*fbm3(vec3(vP*9.0,2.0))), uP.z*smoothstep(0.08,0.25,r));
@@ -83,13 +89,27 @@ export class DeepSky {
             float X = 1.0/(max(vAlt,0.0)+0.06);
             I *= uAmp*uGain*exp(-0.14*max(0.0,X-1.0))*step(0.0,vAlt)*mix(1.0, mix(0.22,1.15,uLine), uUhc);
             vec3 c = mix(vec3(0.93,0.97,1.0), uTint, clamp(uCol*I*3.0,0.15,1.0));
+            #if KIND == 8
+              vec3 hue = px/max(max(px.r,px.g),max(px.b,1e-3)); c = mix(vec3(0.90,0.98,1.0), mix(uTint, hue*1.12, 0.6), clamp(uCol*(0.12+0.75*smoothstep(0.02,0.5,I)),0.0,0.62));
+            #endif
             gl_FragColor = vec4(c*max(I,0.0),1.0);
           }`,
       });
       const mesh = new THREE.Mesh(geo, mat), d = vec(s.ra, s.dec), h = Math.tan(s.half / 60 * DEG);
       mesh.matrixAutoUpdate = false; mesh.renderOrder = 3;
       mesh.matrix.copy(skyBasis(d)).scale(new THREE.Vector3(h, h, h)).setPosition(d);
-      this.group.add(mesh);
+      this.group.add(mesh); this.made.set(s.id, { mesh, mat, d });
     }
   }
+  /** Swaps the drawn shapes for maps made from real photographs, where there is one. */
+  async loadMaps(base: string) {
+    try {
+      const r = await fetch(base + 'deep/index.json'); if (!r.ok) return; const list = (await r.json()) as Record<string, { half: number; gain?: number }>, l = new THREE.TextureLoader();
+      await Promise.all([...this.made].map(async ([id, o]) => { const m = list[id]; if (!m?.half) return; const t = await l.loadAsync(`${base}deep/${id}.webp`); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
+        o.mat.uniforms.tMap.value = t; o.mat.defines.KIND = 8; o.mat.uniforms.uAmp.value *= MAP_GAIN[id] ?? 1; o.mat.needsUpdate = true; const h = Math.tan(m.half / 60 * DEG); o.mesh.matrix.copy(skyBasis(o.d)).scale(new THREE.Vector3(h, h, h)).setPosition(o.d);
+        for (const twin of { M31: ['M32', 'M110'], M51: ['M51b'] }[id] ?? []) { const w = this.made.get(twin); if (w) w.mesh.visible = false; } }));
+    } catch { /* the drawn shapes still work */ }
+  }
 }
+/** Brightness of each map against the drawn shape it replaces. */
+const MAP_GAIN: Record<string, number> = {};

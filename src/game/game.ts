@@ -34,6 +34,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const store = { get<T>(k: string, d: T): T { try { return JSON.parse(localStorage.getItem('telescope.' + k) ?? '') as T; } catch { return d; } }, set(k: string, v: unknown) { try { localStorage.setItem('telescope.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 /** How much faster than real time the night runs while you walk about. */
 export const CLOCK = 12;
+const plain = (n: string) => n === 'Moon' ? 'the Moon' : n.replace(/^The /, 'the ');
 const POLARIS = vec(37.9546, 89.2641);
 
 export class Game {
@@ -61,7 +62,7 @@ export class Game {
     this.r.autoClear = false; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.shadowMap.autoUpdate = false; this.r.domElement.className = 'view'; document.body.prepend(this.r.domElement); this.resize(); addEventListener('resize', () => this.resize());
     const breathe = () => new Promise((r) => setTimeout(r, 20));
     step('Loading the stars', 0.1); await breathe(); const base = import.meta.env.BASE_URL + 'data/'; await this.sky.load(base, await loadSkyTextures(base)); this.sky.addTo(this.scene);
-    step('Loading the yard', 0.45); await breathe(); this.yard.build(base); await loadTraced(base); this.yard.poster(this.sky.names, this.sky.chart.geometry.attributes.position as THREE.BufferAttribute); this.crates(); this.scene.add(this.yard.group);
+    step('Loading the yard', 0.45); await breathe(); this.yard.build(base); await Promise.all([loadTraced(base), this.sky.deep.loadMaps(base)]); this.yard.poster(this.sky.names, this.sky.chart.geometry.attributes.position as THREE.BufferAttribute); this.crates(); this.scene.add(this.yard.group);
     step('Loading the telescopes', 0.75); await breathe(); for (const p of PARTS) { this.models[p.id] = buildPart(p.id); this.models[p.id].group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) (m.geometry as any).computeBoundsTree?.(); }); await (p.kind === 'scope' ? breathe() : 0); }
     this.rig = new Rig(this.models); this.rig.root.position.y = 0.035; this.scene.add(this.rig.root); this.arms = new Arms(); this.cam.add(this.arms.group); this.pen.visible = false; this.scene.add(this.pen, this.red, this.red.target); this.layout(); this.board(); this.lights(); this.input(); this.setNight(this.night.id); this.refreshEnv();
     step('Almost ready', 0.95); await breathe(); await this.phys.load(this.yard.colliders.filter((c) => c.x0 < 900), this.yard.floors()); this.phys.onHit = (h) => this.landed(h); for (const p of PARTS) this.phys.shape(p.id, this.models[p.id].group); this.titleScene(); this.r.compile(this.scene, this.cam); step('', 1);
@@ -437,9 +438,9 @@ private nakedView() { const a = this.adapt, L = this.sky.light, eye = this.pipe.
   optic(): Optic | null {
     const R = this.rig, y = this.yard.stray, base = { seeing: this.seeing, stray: y * 0.8, adapted: clamp(this.adapt + 0.25 * (1 - y)), uhc: false, moonFilter: false, capped: false, bahtinov: false, focusError: 0, obstruction: 0, spikes: false };
     if (this.mode === 'polar') return { ...base, aperture: 24, focal: 120, power: 6, field: 7, apparent: 58, flip: 'invert' }; if (this.mode === 'finder' && R.finder) { const f = FINDERS[R.finder]; return { ...base, aperture: f.aperture * (f.power === 1 ? 1.15 : 1), focal: 200, power: f.power, field: f.field, apparent: f.apparent, flip: R.finder === 'finder850' ? 'invert' : 'none' }; } const s = R.spec; if (!s || !R.ready) return null;
-    return { ...base, aperture: s.aperture, focal: s.focal, power: R.power, field: R.field, apparent: EYEPIECES[R.eyepiece as EyepieceId].afov, flip: s.flip, obstruction: s.obstruction, spikes: s.spikes, mirrors: R.mirrors, focusError: R.focusError, uhc: R.filter === 'uhcFilter', moonFilter: R.filter === 'moonFilter', capped: R.capOn, bahtinov: R.mask };
+    return { ...base, aperture: s.aperture, focal: s.focal, power: R.power, field: R.field, apparent: EYEPIECES[R.eyepiece as EyepieceId].afov, flip: s.flip, obstruction: s.obstruction, spikes: s.spikes, mirrors: R.mirrors, focusError: R.focusError, uhc: R.filter === 'uhcFilter', moonFilter: R.filter === 'moonFilter', dwell: this.dwell, capped: R.capOn, bahtinov: R.mask };
   }
-  private out = 0; private frameN = 0; private stillN = 0;
+  private dwell = 0; private out = 0; private frameN = 0; private stillN = 0;
   private draw(t: number) {
     // shadows only need redrawing at full rate while something other than the leaves is moving
     const busy = this.carried.length > 0 || this.phys.moving || this.tweens.length > 0 || !!this.goto || ['grab', 'balance', 'title'].includes(this.mode) || Math.abs(this.swingV) > 1e-3; this.frameN++; if (busy) this.stillN = 12; this.yard.house.doorMoving && (this.stillN = 12); if (this.stillN > 0 && this.frameN % 2 === 0) { this.stillN--; this.yard.touchShadows(); } if (busy || this.frameN % 5 === 0) this.r.shadowMap.needsUpdate = true;
@@ -452,15 +453,15 @@ private nakedView() { const a = this.adapt, L = this.sky.light, eye = this.pipe.
     if (this.shake > 0.01 && this.mode !== 'polar') { const a = this.shake * o.field * DEG * (R.simple ? 0.011 : 0.005); const r = pt.dir.clone().cross(pt.up); pt.dir.addScaledVector(r, Math.sin(t * 31) * a).addScaledVector(pt.up, Math.cos(t * 26) * a).normalize(); }
     O.aim(o, pt.eye.addScaledVector(pt.dir, 0.05), pt.dir, pt.up); const hide = [R.root, this.arms.group, ...this.carried.map((i) => this.models[i].group)], was = hide.map((g) => g.visible); hide.forEach((g) => { g.visible = false; }); O.render(this.scene, this.sky, o, pt.dir, t); hide.forEach((g, i) => { g.visible = was[i]; });
     const a = 1 - this.fade; if (this.mode === 'polar') { const P0 = this.sky.eph.toWorld(POLARIS.clone()), rt = V(1, 0, 0), up = rt.clone().cross(POLE), k = O.ppr; this.reticle.polar(O.radius * 0.97, POLARIS_R(P0) * k, -P0.dot(rt) * k, -P0.dot(up) * k, a * 0.85); } else if (this.mode === 'finder') { if (R.finder === 'finder850') this.reticle.cross(O.radius, a * 0.8); else if (R.finder === 'redDot') this.reticle.dot(a); else this.reticle.bullseye(O.ppr * DEG, a * 0.85); } else this.reticle.clear();
-    this.observe(o, pt.dir);
+    this.dwell = clamp(this.dwell + (this.mode === 'eyepiece' && this.shake < 0.05 && this.slewV.length() < 0.02 && !this.goto ? this.dt / 18 : -this.dt / 2)); this.observe(o, pt.dir);
   }
   seenTonight: string[] = [];
   /** Writes an object in the Field Guide once you have held a decent view of it for a moment. */
   private observe(o: Optic, dir: THREE.Vector3) {
     if (this.mode !== 'eyepiece' || this.paused || o.capped || o.bahtinov) { this.logT = 0; return; } const blur = Math.abs(o.focusError) / (o.focal / o.aperture) / o.focal / DEG * 3600; let hit: Target | null = null, best = 1;
     for (const t of TARGETS) { const w = this.targetDir(t); if (w.y < 0.03) continue; const a = w.angleTo(dir) / DEG, lim = Math.max(o.field * 0.36, 0.02); if (a > lim || a / lim > best) continue; const m = t.body ? this.sky.eph.bodies.get(t.body)!.mag : t.mag, dim = ['galaxy', 'nebula', 'globular', 'planetary'].includes(t.kind); if (m > limitMag(o) - (dim ? 3.2 : 1)) continue; if (dim && this.adapt < 0.45 && m > 5) continue; if (blur > Math.max(9, 120 / o.power * 9)) continue; if (['Jupiter', 'Saturn', 'Mars', 'M57', 'NGC7662'].includes(t.id) && o.power < 28) continue; best = a / lim; hit = t; }
-    if (hit && !this.seenTonight.includes(hit.name) && this.progress.logged.has(hit.id)) { this.logT += this.dt; if (this.logT > 2.4) { this.logT = 0; this.seenTonight.push(hit.name); } return; }
-    if (!hit || this.progress.logged.has(hit.id)) { this.logT = 0; return; } this.logT += this.dt; if (this.logT > 2.4) { this.logT = 0; this.seenTonight.push(hit.name); this.progress.logged.add(hit.id); store.set('log', [...this.progress.logged]); this.sound.logged(); this.say(`You saw ${hit.name}. It is now in your Field Guide`, 6); this.onLogged(hit); this.onChange(); }
+    if (hit && !this.seenTonight.includes(plain(hit.name)) && this.progress.logged.has(hit.id)) { this.logT += this.dt; if (this.logT > 2.4) { this.logT = 0; this.seenTonight.push(plain(hit.name)); } return; }
+    if (!hit || this.progress.logged.has(hit.id)) { this.logT = 0; return; } this.logT += this.dt; if (this.logT > 2.4) { this.logT = 0; this.seenTonight.push(plain(hit.name)); this.progress.logged.add(hit.id); store.set('log', [...this.progress.logged]); this.sound.logged(); this.say(`You saw ${plain(hit.name)}. It is now in your Field Guide`, 6); this.onLogged(hit); this.onChange(); }
   }
   private prompt(dt: number) {
     const K = (k: string) => `<kbd>${k}</kbd>`; this.noteT -= dt; this.hintT -= dt; let h = ''; const R = this.rig, m = this.mode; for (const k in this.tips) this.tips[k] -= dt; if (m === 'title' || this.paused) { this.onPrompt(''); this.onCorner(''); this.onDot(''); return; }

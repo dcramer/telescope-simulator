@@ -1,6 +1,6 @@
 # Telescope Simulator: game design
 
-A first-person web game about one backyard, one clear night and a table full of telescope parts.
+A first-person web game about one small house, its backyard, one clear night and a shed full of telescope parts.
 You carry the parts out, bolt them together, line the mount up with the sky, and then look.
 
 ## What it should feel like
@@ -14,9 +14,9 @@ Think of the Steam "simulator" shelf: ordinary work, taken seriously enough to b
 
 ## The loop
 
-Choose gear → carry and assemble → set up (level, balance, align) → pick a target → find it → focus → log it → try other gear or another night.
+Lights out → choose gear → carry and assemble → set up (level, balance, align) → pick a target → find it → focus → log it → try other gear or another night.
 
-The logbook is the long game: 31 things to see, some of which need a bigger scope, a darker yard or another season.
+The logbook is the long game: 32 things to see, some of which need a bigger scope, a darker yard or another season.
 
 ## Gear
 
@@ -63,6 +63,25 @@ Everything is carried by hand, one thing at a time, and goes back where it came 
   carry it over, fit it, refocus.
 - **Taking things apart:** in reverse order. Eyepiece, diagonal and finder come off before the tube does.
 
+## The house and its lights
+
+You start indoors, in a small house you can walk all the way through: living room, kitchen, bedroom, bathroom and den. Every
+light has a real switch that you walk up to and press.
+
+| Light | Switch | How much it hurts the view |
+|---|---|---|
+| Porch lights | Beside the back door, inside and out | A lot |
+| String lights | Beside the back door, inside and out | A lot |
+| Living room lamps | Beside the back door, inside | Some, through the glass doors |
+| Kitchen lights | By the den door | Some, through the window |
+| Den, bedroom, bathroom | Beside each door | A little |
+| Shed | Just inside the shed: red, white or off | White hurts, red does not |
+
+- **It adds up.** Every light left on brightens the sky and stops your eyes adapting, so faint stars and nebulae disappear.
+- **Being in a lit room counts as white light.** Step from it into a dark yard and you need about a minute to see properly again.
+- **It is your job.** The field notebook has a "Turn out the lights" step that names whatever is still on and explains why it
+  matters. Nothing stops you observing with the porch light on. You just see much less.
+
 ## Setting up
 
 | Step | What you do | If you skip it |
@@ -106,7 +125,7 @@ Every part has its real mass, and the mount swings under real torque. Nothing is
 1. **First light.** Dobsonian and the Moon. Point, focus, change power.
 2. **Tripod night.** Refractor on the alt-az. Assembly, diagonal, finder alignment, and why things drift.
 3. **Finding north.** Equatorial mount from bare tripod to Saturn sitting still.
-4. **Faint things.** Dark adaptation, aperture and filters. Lights out.
+4. **Faint things.** Lights out first, then dark adaptation, aperture and filters.
 5. **Free night.** Any gear, any date, no instructions.
 
 The field notebook always shows one next action, plus one line on *why*. It never blocks you.
@@ -143,11 +162,11 @@ The flop, the dust cap, carrying a 14" tube (you walk slower and grunt), and a n
 
 ## Look and sound
 
-Every object in the yard is built and textured in code. The sky uses real survey data: 119,625 catalogued stars, NASA's Milky Way map and NASA lunar terrain. Night is readable but dark, lit by a real Moon, warm windows and string lights you can turn off. Sound is generated: wind, crickets, clunks and motor whine.
+Every object in the yard is built and textured in code. The sky uses real survey data: 119,625 catalogued stars, NASA's Milky Way map and NASA lunar terrain. Night is readable but dark, lit by a real Moon and by house lights you can turn off. Sound is generated: wind, crickets, clunks and motor whine.
 
 ## Scope
 
-**First version:** everything above, one yard, five nights plus tonight's real sky.
+**First version:** everything above, one house and yard, four chosen nights plus tonight's real sky.
 **Later:** astrophotography (camera, guiding, stacking), money and a gear shop, collimation, dew and cloud, more sites, southern sky, touch controls.
 
 ## Technical

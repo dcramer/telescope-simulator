@@ -52,10 +52,10 @@ export class Sky {
           float md = dot(position,uMoon.xyz);
           float mag = aMag.x + 0.17*(min(X,20.0)-1.0) + uMoonWash*(0.35+1.4*exp(-acos(clamp(md,-1.0,1.0))*3.5));
           float b = pow(10.0, 0.4*(uLimit-mag));
-          if (b < 0.5 || wd.y < -0.01 || md > uMoon.w || aMag.y*uPpr > 1.1) { gl_Position = vec4(2.0,2.0,2.0,1.0); gl_PointSize = 0.0; return; }
+          if (b < 0.5 || wd.y < -0.01 || md > uMoon.w || aMag.y*uPpr > 14.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); gl_PointSize = 0.0; return; }
           float id = dot(position, vec3(917.0,331.0,127.0));
           float tw = 1.0 + uTwinkle*(0.10+0.45*pow(1.0-s,3.0))*(sin(uTime*(7.0+5.0*h(id))+id)*0.6+sin(uTime*(13.0+9.0*h(id+3.0))+id*2.0)*0.4);
-          vI = uGain*pow(b,uGamma)*smoothstep(0.5,1.7,b)*tw;
+          vI = uGain*pow(b,uGamma)*smoothstep(0.5,1.7,b)*tw; float R = aMag.y*uPpr; vI *= mix(1.0,0.14,smoothstep(1.0,4.0,R))*(1.0-smoothstep(6.0,14.0,R)); // a resolved disc keeps only its glow
           float lb = log(max(b,1.0));
           vS = uPsf*(1.0+0.10*lb*step(uDefocus,2.0)); vH = uHalo*lb;
           vec3 sat = pow(aCol, vec3(1.7)); vC = mix(vec3(dot(sat,vec3(0.33)))*1.3, sat, clamp(0.25+lb*0.14,0.0,1.0)); vC = mix(vC, vC*vec3(1.12,0.93,0.8), clamp((X-1.5)*0.12,0.0,1.0));
@@ -79,7 +79,7 @@ export class Sky {
             d *= 0.75+0.35*cos((r/R)*18.0)*smoothstep(4.0,14.0,R)+0.5*smoothstep(R*0.72,R,r);
             k = smoothstep(0.6,2.0,uDefocus/vS); I = mix(I, d*pow(area,0.72)*1.6, k);
           }
-          I += (1.0-k)*0.05*exp(-r/(vH*0.55+0.01))*step(0.01,vH);
+          I += (1.0-k)*0.05*exp(-r/(vH*0.55+0.01))*step(0.01,vH)*(1.0-smoothstep(0.35,0.98,r/(size*0.5)));
           if (uBaht > 0.5) {
             // three gratings, three spikes: the middle one slides sideways with focus error
             float L = vSpk*3.4+0.5, w = 0.9+vS*0.35; I = I*0.35;

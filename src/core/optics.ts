@@ -70,7 +70,7 @@ export class OpticsRenderer {
     const bright = THREE.MathUtils.clamp(Math.pow(ep / 1.5, 0.55), 0.35, 1.25);
     return {
       pxPerRad: this.ppr, limit: limitMag(o) - (1 - o.adapted) * 1.2 - o.stray * 0.8 - (o.moonFilter ? 1.7 : 0) - (o.uhc ? 0.9 : 0) - sky.moonlight * 0.3 - (o.bahtinov ? 1.1 : 0), starGain: 0.12, gamma: 0.42,
-      psf: Math.max(0.8, fwhm * 0.40), halo: 1.1, defocus: o.bahtinov ? 0 : blur, bahtinov: o.bahtinov ? 1 : 0, focusShift: THREE.MathUtils.clamp(Math.sign(o.focusError) * blur * 0.85, -60, 60), obstruction: o.obstruction, spikes: o.spikes ? 1 : 0, jitter: Math.min(3, o.seeing * 0.22 / 3600 * RAD * this.ppr), twinkle: 0.35,
+      psf: Math.max(0.8, fwhm * 0.40), halo: 1.1, defocus: o.bahtinov ? 0 : blur, bahtinov: o.bahtinov ? 1 : 0, focusShift: THREE.MathUtils.clamp(Math.sign(o.focusError) * blur * 4.5, -60, 60), obstruction: o.obstruction, spikes: o.spikes ? 1 : 0, jitter: Math.min(3, o.seeing * 0.22 / 3600 * RAD * this.ppr), twinkle: 0.35,
       sky: 0.55 * k * stray * uhcSky * moonDim, milky: 0.1 * k * uhcSky, deep: 0.36 * k * (0.35 + 0.65 * o.adapted) * moonDim, planet: 1.0 * bright, moon: 1.15 * Math.sqrt(bright) * moonDim * uhcSky, uhc: o.uhc ? 1 : 0, colour: THREE.MathUtils.clamp((o.aperture - 100) / 250, 0.05, 1), dark: 1,
     };
   }

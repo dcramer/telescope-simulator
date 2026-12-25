@@ -117,5 +117,18 @@ export const recipes = {
   /** Fine orange-peel of powder coat: colour is left white so materials can tint it. */
   powder: () => surface({ size: 256, bump: 0.1, h: (u, v) => fbm(u, v, 64, 64, 2, 1), c: () => [1, 1, 1], r: (u, v) => 0.85 + fbm(u, v, 32, 32, 2, 4) * 0.3 }),
   brushed: () => surface({ size: 512, bump: 0.05, h: (u, v) => fbm(u, v, 4, 256, 2, 1), c: (u, v) => scale([1, 1, 1], 0.86 + 0.14 * fbm(u, v, 3, 200, 2, 6)), r: (u, v) => 0.7 + fbm(u, v, 4, 200, 2, 3) * 0.6 }),
+  /** Glazed square tiles, `n` across, with sunken grout. */
+  tiles: (n: number, a: RGB, b: RGB) => surface({
+    size: 512, bump: 0.35,
+    h: (u, v) => { const x = u * n % 1, y = v * n % 1; return smooth(0, 0.04, Math.min(x, 1 - x, y, 1 - y)); },
+    c: (u, v, h) => scale(mix(a, b, hash2(Math.floor(u * n), Math.floor(v * n), 5)), lerp(0.55, 1, h)),
+    r: (_u, _v, h) => lerp(0.9, 0.22, h),
+  }),
+  /** Plain weave for upholstery and curtains, white so materials can tint it. */
+  weave: () => surface({
+    size: 256, bump: 0.35,
+    h: (u, v) => { const x = Math.sin(u * Math.PI * 64), y = Math.sin(v * Math.PI * 64); return 0.5 + 0.25 * (Math.abs(x) - Math.abs(y)) + fbm(u, v, 40, 40, 2, 3) * 0.3; },
+    c: (u, v, h) => scale([1, 1, 1], 0.72 + h * 0.4), r: () => 0.95,
+  }),
   foam: () => surface({ size: 256, bump: 0.5, h: (u, v) => fbm(u, v, 90, 90, 2, 1), c: (u, v) => scale([0.06, 0.06, 0.065], 0.7 + 0.6 * tnoise(u * 128, v * 128, 128)), r: () => 1 }),
 };

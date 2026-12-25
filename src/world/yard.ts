@@ -3,6 +3,7 @@ import { Kit, box, canvasTex, cyl, metricUV, rbox, tube, turned } from '../core/
 import { rng, fbm, lerp } from '../core/noise';
 import { recipes, type Surface } from '../core/surfaces';
 import { Grass, Trees, wind } from './plants';
+import { House, HOUSE, LIGHTS, type LightId } from './house';
 
 export interface Box2 { x0: number; x1: number; z0: number; z1: number }
 export const PAD = 2.3; // half-width of the paved observing pad
@@ -19,15 +20,17 @@ export class Yard {
   private porch: THREE.PointLight[] = []; private room!: THREE.SpotLight; private strings: THREE.PointLight[] = [];
   lamp = new THREE.SpotLight(0xffd9ac, 0, 7, 0.95, 0.7, 1.6); private lampFill = new THREE.PointLight(0xffd9ac, 0, 6, 1.8);
   private flood = new THREE.SpotLight(0xe8f0ff, 0, 60, 0.5, 0.5, 1.1);
-  private mBulb = new THREE.MeshBasicMaterial({ color: 0xffc27a }); private mSconce = new THREE.MeshBasicMaterial({ color: 0xffd6a0 }); private mWindow!: THREE.MeshBasicMaterial; private mLamp = new THREE.MeshBasicMaterial({ color: 0xffe0b0 }); private mStrip = new THREE.MeshBasicMaterial({ color: 0xff2200 }); private mFlood = new THREE.MeshBasicMaterial({ color: 0xffffff }); private mEmber = new THREE.MeshBasicMaterial({ color: 0xff5a1e }); private mMast = new THREE.MeshBasicMaterial({ color: 0xff2211 }); private mNeighbour!: THREE.MeshBasicMaterial;
-  /** 0..1 dimmers */
-  on = { yard: 1, flood: 0 }; shed: 0 | 1 | 2 = 2; private now = { yard: 1, lamp: 1, red: 0, flood: 0 };
+  private mBulb = new THREE.MeshBasicMaterial({ color: 0xffc27a }); private mSconce = new THREE.MeshBasicMaterial({ color: 0xffd6a0 }); private mLamp = new THREE.MeshBasicMaterial({ color: 0xffe0b0 }); private mStrip = new THREE.MeshBasicMaterial({ color: 0xff2200 }); private mFlood = new THREE.MeshBasicMaterial({ color: 0xffffff }); private mEmber = new THREE.MeshBasicMaterial({ color: 0xff5a1e }); private mMast = new THREE.MeshBasicMaterial({ color: 0xff2211 }); private mNeighbour!: THREE.MeshBasicMaterial;
+  house = new House(); private spill!: THREE.SpotLight;
+  /** Which lights are switched on, and how bright each one is right now as it warms up or fades. */
+  on: Record<LightId | 'flood', 0 | 1> = { porch: 1, strings: 1, living: 1, kitchen: 1, den: 1, bed: 0, bath: 0, flood: 0 }; shed: 0 | 1 | 2 = 2; now = { porch: 1, strings: 1, living: 1, kitchen: 1, den: 1, bed: 0, bath: 0, lamp: 1, red: 0, flood: 0 };
   /** direction from the pad to the steady red light on the radio mast, handy for lining up a finder */
   mast = new THREE.Vector3(-250, 62, 560);
-  switchPos = new THREE.Vector3(0.62, 1.45, -9.94); shedSwitch = new THREE.Vector3(SHED.x0 + 0.09, 1.32, SHED.door[1] + 0.3);
+  shedSwitch = new THREE.Vector3(SHED.x0 + 0.09, 1.32, SHED.door[1] + 0.3);
 
   inShed(x: number, z: number) { return x > SHED.x0 - 0.1 && x < SHED.x1 && z > SHED.z0 && z < SHED.z1; }
   ground(x: number, z: number) {
+    if (z <= -9.9 && z > HOUSE.z0 && x > HOUSE.x0 && x < HOUSE.x1) return HOUSE.floor;
     if (z < -6.4 && z > -10 && x > -6 && x < 4.4) return 0.36;
     if (z >= -6.4 && z < -6.05 && x > -2.6 && x < 0.6) return 0.18;
     if (this.inShed(x, z)) return SHED.floor;
@@ -35,7 +38,7 @@ export class Yard {
     return 0;
   }
 
-  build() {
+  build(base: string) {
     const lawn = recipes.lawn(), pav = recipes.pavers(), conc = recipes.concrete(), bark = recipes.bark();
     const deckS = recipes.planks(7, [0.29, 0.22, 0.16], [0.42, 0.33, 0.25]), fenceS = recipes.planks(5, [0.27, 0.22, 0.18], [0.4, 0.34, 0.28], 0.02), sidingS = recipes.siding(), roofS = recipes.shingles();
     const mPave = std(pav), mConc = std(conc), mDeck = std(deckS), mFence = std(fenceS), mSide = std(sidingS), mRoof = std(roofS), mBark = std(bark), mTrim = std(null, { color: 0xc9c6bd, roughness: 0.6 }), mDark = std(null, { color: 0x15171a, roughness: 0.45, metalness: 0.5 });
@@ -64,7 +67,7 @@ export class Yard {
     rail(-6, -2.7, -6.45, -6.45); rail(0.7, 4.4, -6.45, -6.45); rail(-6, -6, -9.9, -6.45); rail(4.4, 4.4, -9.9, -6.45);
     this.colliders.push({ x0: -6.1, x1: -2.6, z0: -6.55, z1: -6.35 }, { x0: 0.6, x1: 4.5, z0: -6.55, z1: -6.35 }, { x0: -6.1, x1: -5.9, z0: -10, z1: -6.4 }, { x0: 4.3, x1: 4.5, z0: -10, z1: -6.4 });
 
-    this.house(k, mSide, mTrim, mRoof, mDark, mConc);
+    this.houseShell(k, mSide, mTrim, mRoof, mDark, mConc); this.house.build(mSide, mTrim, base); this.group.add(this.house.group); this.colliders.push(...this.house.colliders);
     this.fence(k, mFence);
     this.props(k, { mStone, mDeck, mDark, mGreen, mTerr, mSoil, mTrim, mRoof, mFence });
     this.table(k, mDeck); this.gearShed(k, { mFence, mDeck, mDark, mTrim, mRoof, mConc, mGreen, mStone });
@@ -83,9 +86,9 @@ export class Yard {
     this.lights(mDark);
   }
 
-  private house(k: Kit, side: THREE.Material, trim: THREE.Material, roof: THREE.Material, dark: THREE.Material, conc: THREE.Material) {
+  private houseShell(k: Kit, side: THREE.Material, trim: THREE.Material, roof: THREE.Material, dark: THREE.Material, conc: THREE.Material) {
     const X0 = -8, X1 = 6.4, Z = -10, D = 8, H = 3.15, cx = (X0 + X1) / 2, W = X1 - X0;
-    k.add(side, metricUV(box(W, H, D), 1.1), cx, H / 2 + 0.3, Z - D / 2); k.add(conc, metricUV(box(W + 0.05, 0.34, D + 0.05), 2), cx, 0.17, Z - D / 2);
+    k.add(conc, metricUV(box(W + 0.05, 0.34, D + 0.05), 2), cx, 0.17, Z - D / 2);
     const rise = 2.35, half = D / 2 + 0.55, sl = Math.hypot(rise, half), an = Math.atan2(rise, half), top = H + 0.3;
     for (const s of [-1, 1]) k.add(roof, metricUV(box(W + 0.9, 0.09, sl + 0.02), 2.2), cx, top + rise / 2 - 0.02, Z - D / 2 + s * half / 2, [s * an, 0, 0]);
     const gable = new THREE.Shape([new THREE.Vector2(-D / 2, 0), new THREE.Vector2(D / 2, 0), new THREE.Vector2(0, rise * 0.9)]);
@@ -94,21 +97,7 @@ export class Yard {
     k.add(trim, new THREE.CylinderGeometry(0.07, 0.07, W + 0.8, 10, 1, false, 0, Math.PI), cx, top + 0.05, Z + 0.62, [0, 0, Math.PI / 2]);
     k.add(trim, cyl(0.04, 0.04, H, 10), X1 - 0.12, H / 2 + 0.3, Z + 0.07); for (const x of [X0, X1]) k.add(trim, box(0.12, H, 0.12), x, H / 2 + 0.3, Z);
     k.add(conc, metricUV(box(0.8, 2.6, 0.8), 1), 3.6, top + 1.7, Z - 5.6); k.add(dark, box(0.9, 0.08, 0.9), 3.6, top + 3.02, Z - 5.6);
-    this.colliders.push({ x0: X0 - 0.2, x1: X1 + 0.2, z0: Z - D, z1: Z + 0.12 });
 
-    this.mWindow = new THREE.MeshBasicMaterial({ map: this.interior() });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x223040, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.18, depthWrite: false, envMapIntensity: 2 });
-    const pane = (x: number, y: number, w: number, h: number, u0: number, u1: number, bars: number, rows: number) => {
-      const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, u0 + uv.getX(i) * (u1 - u0));
-      k.add(this.mWindow, g, x, y, Z + 0.015); k.add(glass, new THREE.PlaneGeometry(w, h), x, y, Z + 0.05);
-      for (const s of [-1, 1]) { k.add(trim, rbox(0.09, h + 0.18, 0.09), x + s * (w / 2 + 0.03), y, Z + 0.03); k.add(trim, rbox(w + 0.24, 0.1, 0.1), x, y + s * (h / 2 + 0.04), Z + 0.03); }
-      for (let i = 1; i < bars; i++) k.add(trim, box(0.03, h, 0.04), x - w / 2 + i * w / bars, y, Z + 0.035);
-      for (let i = 1; i < rows; i++) k.add(trim, box(w, 0.03, 0.04), x, y - h / 2 + i * h / rows, Z + 0.035);
-    };
-    pane(-1, 1.45, 1.7, 2.1, 0.36, 0.64, 2, 1); k.add(trim, box(0.09, 2.1, 0.07), -1, 1.45, Z + 0.045); for (const s of [-1, 1]) k.add(dark, rbox(0.02, 0.2, 0.05), -1 + s * 0.09, 1.35, Z + 0.1);
-    pane(-5.3, 1.75, 1.9, 1.25, 0.02, 0.34, 2, 2); pane(2.9, 1.75, 1.5, 1.25, 0.68, 0.98, 2, 2);
-    // wall switch for the yard lights
-    k.add(trim, rbox(0.09, 0.13, 0.012, 0.004), this.switchPos.x, this.switchPos.y, Z + 0.035); k.add(dark, rbox(0.022, 0.045, 0.02, 0.003), this.switchPos.x, this.switchPos.y, Z + 0.045);
     for (const x of [-2.35, 0.3]) {
       k.add(dark, rbox(0.1, 0.16, 0.03), x, 2.12, Z + 0.03); k.add(dark, tube([[x, 2.16, Z + 0.03], [x, 2.24, Z + 0.1], [x, 2.2, Z + 0.17]], 0.01), 0, 0, 0);
       k.add(dark, turned([[0.02, 0.1], [0.085, 0.02], [0.085, 0.01], [0, 0.01]], 6), x, 2.1, Z + 0.17); k.add(dark, turned([[0, -0.01], [0.05, -0.01], [0.055, 0]], 6), x, 1.9, Z + 0.17);
@@ -116,19 +105,6 @@ export class Yard {
       k.add(this.mSconce, cyl(0.026, 0.026, 0.12, 12), x, 1.98, Z + 0.17);
       const l = new THREE.PointLight(0xffc68c, 0, 16, 1.7); l.position.set(x, 1.98, Z + 0.35); this.porch.push(l); this.group.add(l);
     }
-  }
-  private interior() {
-    return canvasTex(1536, 512, (c) => {
-      const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#6d4a26'); g.addColorStop(0.55, '#b27c43'); g.addColorStop(1, '#4b3019'); c.fillStyle = g; c.fillRect(0, 0, 1536, 512);
-      const glow = (x: number, y: number, r: number, a: number) => { const q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(255,226,170,${a})`); q.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = q; c.fillRect(0, 0, 1536, 512); };
-      glow(270, 190, 330, 0.95); glow(840, 130, 330, 0.8); glow(1260, 200, 280, 0.9);
-      c.fillStyle = '#2a1a0e'; c.fillRect(90, 330, 330, 182); c.fillRect(1130, 350, 260, 162); c.fillRect(700, 380, 130, 132);
-      c.fillStyle = '#ffe9be'; c.beginPath(); c.moveTo(235, 150); c.lineTo(305, 150); c.lineTo(330, 215); c.lineTo(210, 215); c.fill(); c.fillStyle = '#3a2513'; c.fillRect(265, 215, 10, 115);
-      c.fillStyle = '#ffe6b5'; c.beginPath(); c.arc(1260, 170, 30, 0, 7); c.fill(); c.fillStyle = '#3a2513'; c.fillRect(1256, 0, 8, 142);
-      for (const [x, y, w, h] of [[430, 110, 70, 100], [600, 90, 90, 120], [905, 110, 80, 100], [1060, 130, 60, 80]]) { c.fillStyle = '#2c1a0d'; c.fillRect(x, y, w, h); c.fillStyle = '#8a6a48'; c.fillRect(x + 8, y + 8, w - 16, h - 16); }
-      for (const [x, w] of [[0, 95], [440, 90], [1020, 90], [1440, 96]]) for (let i = 0; i < w; i += 7) { c.fillStyle = `rgba(${150 + 60 * Math.sin(i * 0.5)},${105 + 45 * Math.sin(i * 0.5)},62,.96)`; c.fillRect(x + i, 0, 7, 512); }
-      const d = c.createLinearGradient(0, 0, 0, 512); d.addColorStop(0, 'rgba(0,0,0,.45)'); d.addColorStop(0.25, 'rgba(0,0,0,0)'); c.fillStyle = d; c.fillRect(0, 0, 1536, 512);
-    });
   }
   private fence(k: Kit, m: THREE.Material) {
     const r = rng(9), run = (x0: number, z0: number, x1: number, z1: number) => {
@@ -231,7 +207,7 @@ export class Yard {
   private lights(dark: THREE.Material) {
     const s = (this.moon.shadow); s.mapSize.set(2048, 2048); s.camera.left = s.camera.bottom = -14; s.camera.right = s.camera.top = 14; s.camera.near = 1; s.camera.far = 80; s.bias = -0.0006; s.normalBias = 0.03; this.moon.castShadow = true;
     this.group.add(this.hemi, this.moon, this.moon.target);
-    this.room = new THREE.SpotLight(0xffc182, 0, 16, 0.85, 0.8, 1.2); this.room.position.set(-1, 2.3, -10.3); this.room.target.position.set(-1, 0, -4); this.group.add(this.room, this.room.target);
+    this.room = new THREE.SpotLight(0xffc182, 0, 16, 0.85, 0.8, 1.2); this.room.position.set(-1, 2.2, -9.97); this.room.target.position.set(-1, 0, -4); this.group.add(this.room, this.room.target); this.spill = new THREE.SpotLight(0xffd2a0, 0, 12, 0.7, 0.8, 1.3); this.spill.position.set(2.9, 2.25, -9.97); this.spill.target.position.set(3.2, 0, -5); this.group.add(this.spill, this.spill.target);
     // festoon lights sagging from the eaves out to the posts
     const A: [number, number, number][] = [[-5.6, 3.15, -9.5], [-3.4, 2.85, 3.4], [4.9, 2.85, 3.6], [4.9, 3.15, -9.5]], k = new Kit(), pts: THREE.Vector3[] = [];
     for (let i = 0; i < 3; i++) { const a = new THREE.Vector3(...A[i]), b = new THREE.Vector3(...A[i + 1]), n = Math.round(a.distanceTo(b) / 0.75), c: [number, number, number][] = [];
@@ -244,15 +220,18 @@ export class Yard {
     this.flood.position.set(13.4, 4.35, -5.2); this.flood.target.position.set(0, 0, 1.5); this.group.add(this.flood, this.flood.target);
   }
   /** 0..1: how much stray light reaches the pad. */
-  get stray() { return Math.min(1, this.now.yard * 0.55 + this.now.lamp * 0.2 + this.now.flood); }
+  get stray() { let s = this.now.lamp * 0.2 + this.now.flood; for (const id of Object.keys(LIGHTS) as LightId[]) s += this.now[id] * LIGHTS[id].stray; return Math.min(1, s); }
+  /** Everything still switched on that spoils the dark, by name. */
+  get litNames() { const o = (Object.keys(LIGHTS) as LightId[]).filter((id) => this.on[id]).map((id) => LIGHTS[id].name); if (this.shed === 2) o.push('white light in the shed'); return o; }
+  setLights(on: Partial<Record<LightId, 0 | 1>>) { for (const id of Object.keys(LIGHTS) as LightId[]) this.on[id] = on[id] ?? 0; }
 
   update(dt: number, time: number, moonDir: THREE.Vector3, moonlight: number) {
     wind.value = time;
-    const L = this.now, e = 1 - Math.exp(-dt * 9); L.yard += (this.on.yard - L.yard) * e; L.lamp += ((this.shed === 2 ? 1 : 0) - L.lamp) * e; L.red += ((this.shed === 1 ? 1 : 0) - L.red) * e; L.flood += (this.on.flood - L.flood) * (1 - Math.exp(-dt * 25));
+    const L = this.now, e = 1 - Math.exp(-dt * 9); for (const id of Object.keys(LIGHTS) as LightId[]) L[id] += (this.on[id] - L[id]) * e; this.house.update(dt, L); L.lamp += ((this.shed === 2 ? 1 : 0) - L.lamp) * e; L.red += ((this.shed === 1 ? 1 : 0) - L.red) * e; L.flood += (this.on.flood - L.flood) * (1 - Math.exp(-dt * 25));
     this.moon.position.copy(moonDir).multiplyScalar(40); this.moon.intensity = moonlight * 1.5; this.hemi.intensity = 0.42 + moonlight * 0.5;
-    for (const l of this.porch) l.intensity = 11 * L.yard; this.room.intensity = 22 * (0.25 + 0.75 * L.yard); for (const l of this.strings) l.intensity = 9 * L.yard;
+    for (const l of this.porch) l.intensity = 11 * L.porch; this.room.intensity = 20 * L.living; this.spill.intensity = 13 * L.kitchen; for (const l of this.strings) l.intensity = 9 * L.strings;
     this.lamp.color.setRGB(1, lerp(0.86, 0.045, L.red / (L.red + L.lamp + 1e-4)), lerp(0.7, 0.012, L.red / (L.red + L.lamp + 1e-4))); this.lampFill.color.copy(this.lamp.color); this.lamp.intensity = 15 * L.lamp + 13 * L.red; this.lampFill.intensity = 3 * L.lamp + 4.5 * L.red; this.flood.intensity = 260 * L.flood;
-    this.mBulb.color.setRGB(9, 4.6, 1.7).multiplyScalar(0.003 + L.yard); this.mSconce.color.setRGB(10, 6, 2.6).multiplyScalar(0.003 + L.yard); this.mWindow.color.setScalar(0.12 + 1.1 * L.yard); this.mLamp.color.setRGB(9, 8, 6.4).multiplyScalar(0.004 + L.lamp); this.mStrip.color.setRGB(5.5, 0.16, 0.05).multiplyScalar(0.01 + L.red); this.mFlood.color.setRGB(30, 32, 36).multiplyScalar(0.001 + L.flood);
+    this.mBulb.color.setRGB(9, 4.6, 1.7).multiplyScalar(0.003 + L.strings); this.mSconce.color.setRGB(10, 6, 2.6).multiplyScalar(0.003 + L.porch); this.mLamp.color.setRGB(9, 8, 6.4).multiplyScalar(0.004 + L.lamp); this.mStrip.color.setRGB(5.5, 0.16, 0.05).multiplyScalar(0.01 + L.red); this.mFlood.color.setRGB(30, 32, 36).multiplyScalar(0.001 + L.flood);
     const f = 0.75 + 0.25 * Math.sin(time * 2.1) * Math.sin(time * 1.3 + 1); this.mEmber.color.setRGB(1.6 * f, 0.32 * f, 0.05); this.mMast.color.setRGB(9, 0.8, 0.4); this.mNeighbour.color.setRGB(0.7, 0.42, 0.18);
   }
 }

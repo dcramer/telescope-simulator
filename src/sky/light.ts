@@ -31,7 +31,7 @@ export function nightLight(sunAlt: number, moonAlt: number, phase: number, lamps
   return { natural, town, moon, twilight: Math.max(0, twilight), total, sqm, faintest: faintest(sqm), moonlight: moonI / 10 ** (-0.4 * 3.84) * 10 ** (-0.4 * K * (moonX - 1)) * Math.max(0, sinM) ** 0.4, moonI, moonX };
 }
 /** Your eyes, or a camera, even out most of the difference between dusk and midnight. Turns nanolamberts into a picture value. */
-export const EYE = { base: 0.0026, power: 0.46, ref: 130 };
+export const EYE = { base: 0.0029, power: 0.42, ref: 130 };
 export const seen = (b: number) => { const x = EYE.base * (b / EYE.ref) ** EYE.power; return x / (1 + x / 0.3); };
 /** Multiplier that maps brightness to the picture when the whole sky averages `total`. */
 export const eyeGain = (total: number) => seen(total) / total;

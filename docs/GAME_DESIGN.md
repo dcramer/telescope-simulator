@@ -46,7 +46,7 @@ swap between them on the same target and compare.
 **Eyepieces:** 40 mm (68°), 32 mm Plössl (50°), 20 mm (68°), 13 mm (82°), 9 mm (60°), 6 mm (82°), and a 2x Barlow.
 The 40 mm has a 2-inch barrel, so it does not fit the Burrow 127 or the Barlow.
 **Finders:** red dot, bullseye (rings of 0.5°, 2° and 4°), and an 8x50 finder scope.
-**Filters:** Moon filter and nebula filter.
+**Filters:** Moon filter and nebula filter. They screw into the bottom of an eyepiece while you hold both, and stay on when you swap it.
 **Focus aid:** a Bahtinov mask for every tube.
 
 Magnification, field of view and brightness all come from the real formulas, so swapping parts teaches optics by itself.
@@ -63,9 +63,10 @@ hand each. **Q** puts something down where you stand, and you can pick it up aga
 - **The case:** eyepieces, Barlow, filters, diagonal and finders share one hard case with a foam cutout for each piece.
 - **Changing an eyepiece:** take the old one out, walk it back to the case, press it into its own cutout, pick up the next one,
   carry it over, fit it, refocus.
-- **Tools:** a headlamp and a red flashlight by the shed light switch, a compass, and a hand controller that hangs on the mount.
+- **Tools:** a headlamp, a red flashlight, a compass and the hand controller, all by the shed light switch. You plug the controller into an equatorial mount.
   The laser pointer is always in your pocket.
-- **The whiteboard:** a list on the shed wall of what each telescope weighs, what it fits on and how much weight balances it.
+- **Gear notes:** a whiteboard with what each telescope weighs, what it goes on, which weights it needs, and the latitude of the yard.
+- **The Polaris sketch:** drawn from the real star positions, with Polaris circled and the pointer stars marked.
 - **Taking things apart:** in reverse order. Eyepiece, diagonal and finder come off before the tube does.
 
 ## The house and its lights
@@ -97,8 +98,9 @@ light has a real switch that you walk up to and press.
 | Tube, finder, diagonal, eyepiece | Click into place | No view, or nothing to aim with |
 | Balance | Both axes: weights for one, sliding the tube for the other | Motor strains and slips, and the scope swings when you let go |
 | Caps off | Remove the dust cap | A perfectly black view. Everyone does it once |
-| Polar align | Turn the mount north with the compass, then put Polaris on its mark in the mount's own polar scope | Targets drift |
-| Hand controller | Centre one bright star, then choose from a list and the mount goes there | You find things by hand |
+| Rough alignment | Turn the mount until the watch compass shows true north, then set the latitude scale to 40 | Polaris is not in the polar scope at all |
+| Polar align | Put Polaris on its mark in the mount's own polar scope, using the fine bolts | Targets drift |
+| Hand controller | Plug it in, centre one bright star, then choose from a list and the mount goes there | You find things by hand |
 | Align finder | Match finder and eyepiece on one object | You aim well and see nothing |
 
 The alt-az skips the weights, balance and polar steps. The Dobsonian is a base, a tube, a finder and an eyepiece.
@@ -128,7 +130,7 @@ Every part has its real mass, and the mount swings under real torque. Nothing is
 - **Declination (the tube):** slide the tube forward or back in its clamp until it stays level by itself.
 - **Order matters:** weights before tube going up, tube before weights coming down. Get it wrong and the heavy side drops.
 - **Everything counts:** a bigger eyepiece, a Barlow or a finder scope moves the balance point, so check again after swaps.
-- **How you do it:** put enough weight on, unlock the mount, slide the weights and the tube until it stays level by itself, lock it.
+- **How you do it:** put enough weight on, unlock the mount, choose one weight or the tube, and slide it. The next weight or a stop blocks it. Lock the mount when it stays level by itself.
   The board gives a rough position. It does not have to be exact.
 - **What it affects:** a well-balanced mount tracks smoothly. A poor one tracks unevenly, and a bad one slips.
 

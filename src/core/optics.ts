@@ -45,7 +45,7 @@ export class OpticsRenderer {
       vec2 p = (vUv-0.5)*uRes; float r = length(p)/uRad; vec2 dir = p/max(length(p),1.0);
       vec2 uv = 0.5+(vUv-0.5)*uFlip; float ca = pow(min(r,1.0),4.0)*uRad*0.0022; vec2 e = dir*uFlip*ca/uRes;
       vec3 c = vec3(texture2D(tA,uv+e).r, texture2D(tA,uv).g, texture2D(tA,uv-e).b) + texture2D(tBloom,uv).rgb*0.018; c = c*(1.0-0.5*uDaz) + uDaz*vec3(0.004,0.014,0.009)*exp(-dot(p,p)/(uRad*uRad)*2.5);
-      { float d = max(0.0,length(p*uFlip-uMoonP.xy)-uMoonP.z)/uRad; c += uMoonP.w*vec3(0.86,0.93,1.0)*(0.05*exp(-d*3.2)+0.012*exp(-d*0.9)); } // the Moon lights the edge of the view before it comes in
+      { float d = max(0.0,length(p*uFlip-uMoonP.xy)-uMoonP.z)/uRad; c += uMoonP.w*vec3(0.86,0.93,1.0)*(0.035*exp(-d*5.0)+0.004*exp(-d*0.9)); } // the Moon lights the edge of the view before it comes in
       c *= uTint*(1.0-0.22*pow(min(r,1.0),3.0))*(1.0-uCap);
       float soft = 1.6/uRad+0.004; float stop = 1.0-smoothstep(1.0-soft,1.0+soft,r);
       // your pupil never sits quite still over the exit pupil
@@ -67,16 +67,19 @@ export class OpticsRenderer {
   resize(w: number, h: number) { for (const t of [this.a, this.b, this.s, this.sum]) t.setSize(w, h); }
 
   /** Brightness and sharpness for this optic, from exit pupil and aperture. */
-  exposure(o: Optic, sky: Sky): SkyView {
+  /** How much the Moon in the view turns your eye down: 0 none, 1 a full Moon. */
+  private dazzled(o: Optic, sky: Sky, dir?: THREE.Vector3) { if (!dir || o.capped) return 0; const m = sky.moonDir(), sep = dir.angleTo(m) / RAD, r = o.field / 2; return m.y < 0.01 ? 0 : (1 - THREE.MathUtils.smoothstep(sep, r * 0.9, r + 0.5)) * (0.8 + 0.2 * sky.moonlight) * (o.moonFilter ? 0.7 : 1); }
+  exposure(o: Optic, sky: Sky, dir?: THREE.Vector3): SkyView {
+    const daz = this.dazzled(o, sky, dir), down = 1 - 0.985 * daz;
     const ep = o.aperture / o.power, k = Math.pow(Math.min(ep, 7) / 5, 1.35), dim = (sky.light.total / 130) ** -0.54; // a brighter sky hides faint things, because your eye turns down with it
     const fwhm = Math.hypot(116 / o.aperture, o.power > 15 ? o.seeing : 0.5) / 3600 * RAD * this.ppr;
     const moonDim = o.moonFilter ? 0.22 : 1, uhcSky = o.uhc ? 0.3 : 1;
     const blur = blurPx(o, this.ppr);
     const bright = THREE.MathUtils.clamp(Math.pow(ep / 1.5, 0.55), 0.35, 1.25);
     return {
-      pxPerRad: this.ppr, limit: limitMag(o) - (1 - o.adapted) * 1.2 - Math.max(0, 21.2 - sky.light.sqm) * 0.28 - (o.moonFilter ? 1.7 : 0) - (o.uhc ? 0.9 : 0) - (o.bahtinov ? 1.1 : 0), starGain: 0.12, gamma: 0.42,
+      pxPerRad: this.ppr, limit: limitMag(o) - (1 - o.adapted) * 1.2 - daz * 3 - Math.max(0, 21.2 - sky.light.sqm) * 0.28 - (o.moonFilter ? 1.7 : 0) - (o.uhc ? 0.9 : 0) - (o.bahtinov ? 1.1 : 0), starGain: 0.12, gamma: 0.42,
       psf: Math.max(0.8, fwhm * 0.40), halo: 1.1, mirrorX: o.mirrors ? o.mirrors.x * (o.flip === 'none' ? 1 : -1) : 0, mirrorY: o.mirrors ? -o.mirrors.y * (o.flip === 'invert' ? -1 : 1) : 0, defocus: o.bahtinov ? 0 : blur, bahtinov: o.bahtinov ? 1 : 0, focusShift: THREE.MathUtils.clamp(Math.sign(o.focusError) * blur * 4.5, -60, 60), obstruction: o.obstruction, spikes: o.spikes ? 1 : 0, jitter: Math.min(3, o.seeing * 0.22 / 3600 * RAD * this.ppr), twinkle: 0.35,
-      sky: 1.5 * k * uhcSky * moonDim, milky: 150 * k * uhcSky, deep: 0.36 * (1 + 0.35 * (o.dwell ?? 0)) * dim * k * (0.35 + 0.65 * o.adapted) * moonDim, planet: 1.0 * bright, moon: 1.15 * Math.sqrt(bright) * moonDim * uhcSky, uhc: o.uhc ? 1 : 0, colour: THREE.MathUtils.clamp((o.aperture - 100) / 250, 0.05, 1), dark: 1, depth: THREE.MathUtils.clamp(0.25 + (o.aperture - 80) / 500 + 0.4 * (o.dwell ?? 0) - (1 - o.adapted) * 0.4, 0, 1),
+      sky: 1.25 * k * uhcSky * moonDim * down, milky: 150 * k * uhcSky * down, deep: 0.36 * down * (1 + 0.35 * (o.dwell ?? 0)) * dim * k * (0.35 + 0.65 * o.adapted) * moonDim, planet: 1.0 * bright, moon: 0.95 * Math.sqrt(bright) * moonDim * uhcSky, uhc: o.uhc ? 1 : 0, colour: THREE.MathUtils.clamp((o.aperture - 100) / 250, 0.05, 1), dark: 1, depth: THREE.MathUtils.clamp(0.25 + (o.aperture - 80) / 500 + 0.4 * (o.dwell ?? 0) - (1 - o.adapted) * 0.4, 0, 1),
     };
   }
 
@@ -90,7 +93,7 @@ export class OpticsRenderer {
   }
 
   render(scene: THREE.Scene, sky: Sky, o: Optic, dir: THREE.Vector3, time: number) {
-    const r = this.pipe.r, w = this.pipe.w, h = this.pipe.h, v = this.exposure(o, sky);
+    const r = this.pipe.r, w = this.pipe.w, h = this.pipe.h, v = this.exposure(o, sky, dir);
     const eq = dir.clone().applyMatrix4(sky.eph.rot.clone().transpose());
     sky.prepare(this.cam, v, w, h, eq, Math.min(5, o.field / 2 * Math.max(1, w / 2 / this.radius)));
     this.cam.layers.set(0); r.setRenderTarget(this.a); r.clear(); if (!o.capped) r.render(scene, this.cam);

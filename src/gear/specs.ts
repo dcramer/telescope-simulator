@@ -40,6 +40,9 @@ export const FINDERS: Record<FinderId, { name: string; mass: number; power: numb
   finder850: { name: '8x50 finder scope', mass: 0.6, power: 8, field: 6, apparent: 58, aperture: 50 },
 };
 
+/** How far one notch of the scroll wheel moves the focuser, in millimetres. `n` is the focal ratio and `rate` is notches a second. */
+export const focusStep = (n: number, rate: number, slow = false) => { const sharp = 0.0011 * n * n, fine = sharp * 0.25, far = 0.4 * Math.max(0.35, n / 9), t = Math.min(1, Math.max(0, (rate - 5) / 14)); return slow ? fine / 3 : fine * (far / fine) ** (t * t * (3 - 2 * t)); };
+
 export interface PartSpec { id: string; kind: PartKind; ref: string; name: string; mass: number; tip: string }
 const part = (id: string, kind: PartKind, ref: string, name: string, mass: number, tip: string): PartSpec => ({ id, kind, ref, name, mass, tip });
 export const PARTS: PartSpec[] = [

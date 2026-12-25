@@ -46,19 +46,31 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 22 | A simple start screen: just "Start new game", no settings | Done | Settings and lessons are in the Field Guide |
 | 23 | Choose the time of year | Done | Four seasons, each a real date |
 | 24 | Maybe choose the Moon: full, or not | Done | None, half or full |
-| 43 | A compass on the watch as well | In progress | |
-| 44 | See your arms all the time, as in other first-person games | In progress | |
-| 45 | Your arm must cover the highlight outline, not sit under it | In progress | |
-| 46 | The bubble level does not look real | In progress | |
-| 47 | How am I supposed to know which star is Polaris? | In progress | |
-| 48 | Rough alignment first: point the mount north by compass, set the altitude scale, then fine-tune | In progress | |
-| 49 | You must not be able to look through the telescope while carrying something with both hands | In progress | |
-| 50 | The whiteboard should be gear notes | In progress | |
-| 51 | With a filter in one hand you can take an eyepiece out but not put it back | In progress | |
-| 52 | The hand controller should be a thing you plug into the mount | In progress | |
-| 53 | Balancing: choose one weight at a time. Another weight blocks it and is not pushed along | In progress | |
-| 54 | The sky needs to look more real | In progress | |
-| 55 | The Moon may be too bright | In progress | |
+| 43 | A compass on the watch as well | Done | True north is a star, magnetic north is N |
+| 44 | See your arms all the time, as in other first-person games | Done | They swing as you walk and lag as you turn |
+| 45 | Your arm must cover the highlight outline, not sit under it | Done | |
+| 46 | The bubble level does not look real | Done | Glass, green liquid, a clear bubble that drifts and settles |
+| 47 | How am I supposed to know which star is Polaris? | Done | A label in the polar scope, the laser, the lesson and a sketch in the shed |
+| 48 | Rough alignment first: point the mount north by compass, set the altitude scale, then fine-tune | Done | Compass first, then the latitude scale, then the polar scope |
+| 49 | You must not be able to look through the telescope while carrying something with both hands | Done | One small thing in a hand is still fine for looking |
+| 50 | The whiteboard should be gear notes | Done | Weights, mounts, eyepieces and filters |
+| 51 | With a filter in one hand you can take an eyepiece out but not put it back | Done | Filters also screw into an eyepiece while you hold both |
+| 52 | The hand controller should be a thing you plug into the mount | Done | It is on the shelf by the shed light switch |
+| 53 | Balancing: choose one weight at a time. Another weight blocks it and is not pushed along | Done | W and S choose, A and D slide |
+| 54 | The sky needs to look more real | In progress | First pass done: star brightness, Milky Way, dusk cloud, meteors. See the plan below |
+| 55 | The Moon may be too bright | Done | Dark sky beside it in the eyepiece, a smaller glow, dimmer moonlight |
+| 56 | Your latitude written on the whiteboard | Done | |
+| 57 | A sketch of Polaris and the stars around it on another shed wall, with Polaris circled in white marker | Done | From the real star positions |
+| 58 | Focus is not fine enough | Done | Several steps inside the sharp zone of every telescope. Scroll fast for big moves |
+
+## Next: the sky
+
+A long, careful pass on how the sky looks and how it is simulated. The aim is what a real observer sees with that telescope under that sky: magnificent, never exaggerated.
+
+- Detailed views of the Moon at every power.
+- Eyepieces that behave like real ones.
+- The Pleiades and Orion first, then the other nebulae, clusters and galaxies (#25, #42).
+- The sky by eye: star colours and sizes, the Milky Way, dusk, haze and cloud (#54).
 
 ## Later
 

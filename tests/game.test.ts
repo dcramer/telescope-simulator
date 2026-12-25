@@ -1,3 +1,4 @@
+import { focusStep } from '../src/gear/specs';
 import { describe, expect, it } from 'vitest';
 import { Ephemeris, POLE, SITE, vec } from '../src/sky/ephem';
 import { LESSONS, MOONS, NIGHTS, SEASONS, lightsStep, realNight, type Progress } from '../src/game/lessons';
@@ -42,6 +43,15 @@ describe('mounts', () => {
     r.base = 'tripod'; r.head = 'eq'; expect(r.fit('sct14').why).toMatch(/heavy mount/); r.scope = 'sct8'; expect(r.fit('e32').why).toMatch(/diagonal/); r.diagonal = true; expect(r.fit('e32').ok).toBe(true);
     r.scope = 'mak'; expect(r.fit('e40').why).toMatch(/2-inch/); r.scope = 'newtonian'; r.diagonal = false; expect(r.fit('diagonal').ok).toBe(false); expect(r.fit('e32').ok).toBe(true);
   });
+});
+
+describe('focus and weights', () => {
+  it('has several fine steps inside the sharp zone of every telescope', () => { for (const s of Object.values(SCOPES)) { const n = s.focal / s.aperture, sharp = 2 * 0.0011 * n * n; expect(sharp / focusStep(n, 1), s.id).toBeGreaterThanOrEqual(6); expect(22 / focusStep(n, 25), s.id).toBeLessThan(170); } });
+  it('slides one weight at a time, and the next one blocks it', () => {
+    const r = new Rig({}); r.head = 'eq'; r.weights = ['w5a', 'w5b']; r.weightAt = { w5a: 0.12, w5b: 0.25 }; expect(r.slideWeight('w5a', 0.05)).toBe(false); expect(r.weightAt.w5b).toBe(0.25); expect(r.slideWeight('w5a', 1)).toBe(true); expect(r.weightAt.w5a).toBeCloseTo(0.25 - HEADS.eq.weightStep); expect(r.weightAt.w5b).toBe(0.25);
+    expect(r.slideWeight('w5b', -1)).toBe(true); expect(r.weightAt.w5a).toBeCloseTo(0.25 - HEADS.eq.weightStep); r.slideWeight('w5b', 9); expect(r.weightAt.w5b).toBe(HEADS.eq.bar[1]);
+  });
+  it('plugs the controller into equatorial mounts only', () => { const r = new Rig({}); expect(r.fit('controller').ok).toBe(false); r.base = 'tripod'; r.head = 'altaz'; expect(r.fit('controller').ok).toBe(false); r.head = 'eq'; expect(r.fit('controller').ok).toBe(true); r.controller = true; expect(r.blocker('eq').why).toMatch(/controller/); });
 });
 
 describe('hands', () => {

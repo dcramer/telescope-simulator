@@ -5,7 +5,7 @@ export type HeadId = 'altaz' | 'eq' | 'heavyEq';
 export type FinderId = 'redDot' | 'bullseye' | 'finder850';
 export type EyepieceId = 'e40' | 'e32' | 'e20' | 'e13' | 'e9' | 'e6';
 export type FilterId = 'moonFilter' | 'uhcFilter';
-export type PartKind = 'base' | 'head' | 'weight' | 'scope' | 'finder' | 'diagonal' | 'barlow' | 'eyepiece' | 'filter' | 'mask';
+export type PartKind = 'base' | 'head' | 'weight' | 'scope' | 'finder' | 'diagonal' | 'barlow' | 'eyepiece' | 'filter' | 'mask' | 'tool';
 
 export interface ScopeSpec {
   id: ScopeId; name: string; type: string; aperture: number; focal: number; mass: number; r: number; len: number;
@@ -58,5 +58,8 @@ export const PARTS: PartSpec[] = [
   ...Object.entries(EYEPIECES).map(([k, e]) => part(k, 'eyepiece', k, `${e.name} eyepiece`, e.mass, '')),
   part('moonFilter', 'filter', 'moonFilter', 'Moon filter', 0.02, 'Dims the Moon, which can be too bright.'), part('uhcFilter', 'filter', 'uhcFilter', 'nebula filter', 0.02, 'Darkens the sky so nebulae stand out.'),
   part('mask', 'mask', 'mask', 'Bahtinov mask', 0.05, 'Clips over the front of the tube to help you focus.'),
+  part('headlamp', 'tool', 'headlamp', 'headlamp', 0.09, ''), part('flashlight', 'tool', 'flashlight', 'red flashlight', 0.14, ''), part('compass', 'tool', 'compass', 'compass', 0.06, ''),
 ];
 export const PART = Object.fromEntries(PARTS.map((p) => [p.id, p])) as Record<string, PartSpec>;
+/** Heavy or awkward things need both arms. Everything else fits in one hand. */
+export const twoHanded = (id: string) => { const p = PART[id]; return !!p && (p.kind === 'base' || p.mass > 5); };

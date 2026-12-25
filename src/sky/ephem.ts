@@ -2,7 +2,10 @@ import * as A from 'astronomy-engine';
 import * as THREE from 'three';
 import { DEG } from '../core/noise';
 
-export const SITE = { lat: 40, lon: -105.2, height: 1600, tz: 'America/Denver' };
+/** Where the yard is. The sky, the mount's angle, the compass and the clock are all worked out from this. `magnetic` is how far east of true north a compass points. */
+export interface Place { id: string; name: string; lat: number; lon: number; height: number; tz: string; magnetic: number }
+export const PLACES: Place[] = [{ id: 'boulder', name: 'Boulder, Colorado', lat: 40, lon: -105.2, height: 1600, tz: 'America/Denver', magnetic: 8 }];
+export const SITE: Place = { ...PLACES[0] };
 export const SIDEREAL = (2 * Math.PI) / 86164.0905; // rad per second
 const AU_KM = 149597870.7;
 
@@ -82,7 +85,10 @@ export class Ephemeris {
 }
 
 /** The true celestial pole as seen from the yard. */
-export const POLE = new THREE.Vector3(0, Math.sin(SITE.lat * DEG), -Math.cos(SITE.lat * DEG));
+export const POLE = new THREE.Vector3();
+/** Moves the yard. Call before anything is built or an Ephemeris is made. North of the equator only, for now: the polar scope is made for Polaris. */
+export function setPlace(p: Place) { Object.assign(SITE, p); POLE.set(0, Math.sin(p.lat * DEG), -Math.cos(p.lat * DEG)); }
+setPlace(PLACES[0]);
 
 export const localTime = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: SITE.tz, hour: '2-digit', minute: '2-digit' }).format(ms);
 export const localDate = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: SITE.tz, day: 'numeric', month: 'long', year: 'numeric' }).format(ms);

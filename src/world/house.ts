@@ -13,6 +13,7 @@ export const LIGHTS: Record<LightId, { name: string; stray: number }> = {
 export interface Switch { light: LightId; pos: THREE.Vector3; normal: THREE.Vector3; group: THREE.Group; rocker: THREE.Object3D }
 
 /** Outside faces and floor of the house. The front wall is the one with the deck. */
+export interface Seg { x0: number; z0: number; x1: number; z1: number }
 export const HOUSE = { x0: -8, x1: 6.4, z0: -18, z1: -10, floor: 0.36, ceil: 3.08 };
 const F = HOUSE.floor, C = HOUSE.ceil, T = 0.16, IX0 = HOUSE.x0 + T, IX1 = HOUSE.x1 - T, IZ0 = HOUSE.z0 + T, IZ1 = HOUSE.z1 - T, P0 = -14.06, P1 = -13.94, HEAD = 2.42;
 const DOOR = { x0: -1.85, x1: -0.15, y1: 2.5 };
@@ -130,7 +131,7 @@ export class House {
   private base(k: Kit, r: RoomId, n: string, at: number, a: number, b: number) { const L = b - a, x = n[1] === 'x', s = n[0] === '+' ? 1 : -1; k.add(this.m(r, 'white'), x ? box(0.016, 0.11, L) : box(L, 0.11, 0.016), x ? at + s * 0.008 : (a + b) / 2, F + 0.055, x ? (a + b) / 2 : at + s * 0.008); }
   private panelDoor(k: Kit, r: RoomId, w: number, h: number, dir: number, mat: 'white' | 'walnut' = 'white') { const m = this.m(r, mat); k.add(m, rbox(w, h, 0.036, 0.003), dir * w / 2, h / 2 + 0.005, 0); for (const [y, q] of [[0.52, 0.72], [1.46, 0.92]]) for (const u of [0.28, 0.72]) for (const z of [-0.018, 0.018]) k.add(m, rbox(w * 0.32, q, 0.012, 0.005), dir * w * u, y, z); for (const z of [-1, 1]) { k.add(this.m(r, 'brass'), cyl(0.026, 0.026, 0.012, 20), dir * (w - 0.07), 0.98, z * 0.024, [Math.PI / 2, 0, 0]); k.add(this.m(r, 'brass'), new THREE.SphereGeometry(0.027, 18, 12), dir * (w - 0.07), 0.98, z * 0.062); } }
 
-  private solid(x: number, z: number, w: number, d: number) { this.colliders.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
+  private solid(x: number, z: number, w: number, d: number) { this.colliders.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y1: F + 0.86 }); }
   private frame(k: Kit, r: RoomId, map: THREE.Texture, w: number, h: number, x: number, y: number, z: number, ry: number) { k.at(x, y, z, [0, ry, 0], () => { k.add(this.m(r, 'black'), rbox(w + 0.09, h + 0.09, 0.025, 0.004), 0, 0, 0.013); k.add(this.m(r, 'white'), box(w + 0.05, h + 0.05, 0.002), 0, 0, 0.026); k.add(this.lit(r, 'art' + map.uuid, { map, roughness: 0.35 }), new THREE.PlaneGeometry(w, h), 0, 0, 0.0285); }); }
   private art(url: string, sx = 1, ox = 0) { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = sx; t.offset.x = ox; t.anisotropy = 8; return t; }
   private rug(k: Kit, r: RoomId, x: number, z: number, w: number, d: number, a: string, b: string, c: string) {
@@ -219,7 +220,10 @@ export class House {
       g.add(k.build()); g.position.set(s < 0 ? DOOR.x0 + 0.004 : DOOR.x1 - 0.004, F + 0.015, -10.09); this.group.add(g); this.leaves.push(g); this.doorObjs.push(g); }
   }
   get doorMoving() { return Math.abs((this.doorOpen ? 1 : 0) - this.swing) > 0.01; }
-  toggleDoor() { this.doorOpen = !this.doorOpen; if (this.doorOpen) this.doorBox.x0 = this.doorBox.x1 = 999; else { this.doorBox.x0 = DOOR.x0; this.doorBox.x1 = DOOR.x1; } }
+  toggleDoor() { this.doorOpen = !this.doorOpen; if (this.doorOpen) this.doorBox.x0 = this.doorBox.x1 = 999; }
+  /** Door leaves as solid lines on the floor. The back doors move as they swing; the inner ones stand open. */
+  doorLines: Seg[] = [{ x0: DOOR.x0, z0: -10.09, x1: 0, z1: 0 }, { x0: DOOR.x1, z0: -10.09, x1: 0, z1: 0 }, ...INNER.map(([, b]) => ({ x0: b - 0.02, z0: P0 - 0.01, x1: b - 0.02 - 0.86 * Math.cos(1.72), z1: P0 - 0.01 - 0.86 * Math.sin(1.72) }))];
+  private solidDoors() { const w = (DOOR.x1 - DOOR.x0) / 2, a = this.swing * 1.62; for (const i of [0, 1]) { const d = this.doorLines[i]; d.x1 = d.x0 + (i ? -1 : 1) * w * Math.cos(a); d.z1 = d.z0 - w * Math.sin(a); } if (!this.doorOpen && this.swing < 0.05) { this.doorBox.x0 = DOOR.x0; this.doorBox.x1 = DOOR.x1; } }
   private plates() {
     const white = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.4 }), y = F + 1.12, add = (light: LightId, room: RoomId | null, x: number, z: number, nz: number) => {
       const g = new THREE.Group(), m = room ? this.m(room, 'white') : white, plate = new THREE.Mesh(rbox(0.078, 0.122, 0.008, 0.003), m), rocker = new THREE.Mesh(rbox(0.034, 0.066, 0.012, 0.002), m); rocker.position.z = 0.006; g.add(plate, rocker); if (room) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.0022, 10), this.standby); l.position.set(0, -0.045, 0.0046); g.add(l); } g.position.set(x, y, z + nz * 0.004); g.rotation.y = nz > 0 ? 0 : Math.PI; this.group.add(g); this.switches.push({ light, pos: g.position.clone(), normal: new THREE.Vector3(0, 0, nz), group: g, rocker }); };
@@ -228,7 +232,7 @@ export class House {
   }
   /** `level` is each light's dimmer, 0 to 1. */
   update(dt: number, level: Record<LightId, number>) {
-    this.swing += ((this.doorOpen ? 1 : 0) - this.swing) * (1 - Math.exp(-dt * 6)); this.leaves.forEach((g, i) => { g.rotation.y = (i ? -1 : 1) * this.swing * 1.62; });
+    this.swing += ((this.doorOpen ? 1 : 0) - this.swing) * (1 - Math.exp(-dt * 6)); this.leaves.forEach((g, i) => { g.rotation.y = (i ? -1 : 1) * this.swing * 1.62; }); this.solidDoors();
     for (const id of Object.keys(ROOMS) as RoomId[]) { const R = ROOMS[id], c = this.uni[id].uLC.value as THREE.Vector3[], src = [id, id, ...R.near.flatMap((n) => [n, n])] as RoomId[]; for (let i = 0; i < 4; i++) { const s = src[i]; if (!s) continue; const S = ROOMS[s], l = (level[s] ?? 0) * S.power; c[i].set(S.color[0] * l, S.color[1] * l, S.color[2] * l); } const l = 0.006 + (level[id] ?? 0); this.glow[id].color.setRGB(3.6 * l * R.color[0], 3.6 * l * R.color[1], 3.6 * l * R.color[2]); }
     for (const s of this.switches) s.rocker.rotation.x = (level[s.light] ?? 0) > 0.5 ? -0.13 : 0.13;
   }

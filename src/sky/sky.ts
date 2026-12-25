@@ -15,6 +15,8 @@ function bvColor(ci: number, out: Float32Array | number[], o: number) {
 }
 
 export interface SkyView {
+  /** mirrors out of line, across the picture */
+  mirrorX?: number; mirrorY?: number;
   pxPerRad: number; limit: number; starGain: number; gamma: number; psf: number; halo: number;
   defocus: number; obstruction: number; spikes: number; jitter: number; twinkle: number;
   bahtinov: number; focusShift: number; sky: number; milky: number; deep: number; planet: number; moon: number; uhc: number; colour: number; dark: number;
@@ -38,7 +40,7 @@ export class Sky {
     this.starMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: {
-        uPpr: { value: 900 }, uLimit: { value: 6 }, uGain: { value: 0.1 }, uGamma: { value: 0.5 }, uPsf: { value: 0.8 }, uHalo: { value: 1 }, uDefocus: { value: 0 }, uObs: { value: 0 }, uSpikes: { value: 0 },
+        uPpr: { value: 900 }, uLimit: { value: 6 }, uGain: { value: 0.1 }, uGamma: { value: 0.5 }, uPsf: { value: 0.8 }, uHalo: { value: 1 }, uDefocus: { value: 0 }, uObs: { value: 0 }, uCol: { value: new THREE.Vector2() }, uSpikes: { value: 0 },
         uJitter: { value: 0 }, uBaht: { value: 0 }, uShift: { value: 0 }, uTwinkle: { value: 1 }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uMoon: { value: new THREE.Vector4(0, 0, 1, 2) }, uMoonWash: { value: 0 }, uDpr: { value: 1 },
         tDepth: { value: null }, uUseDepth: { value: 0 },
       },
@@ -66,7 +68,7 @@ export class Sky {
           gl_PointSize = min(2.0*(max(vS*3.0,uDefocus+2.0)+vH*2.6+vSpk*7.0)+1.0, 900.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uDefocus,uObs,uUseDepth,uDpr,uBaht,uShift; uniform sampler2D tDepth; uniform vec2 uRes; varying vec3 vC; varying float vI,vS,vH,vSpk;
+        uniform vec2 uCol; uniform float uDefocus,uObs,uUseDepth,uDpr,uBaht,uShift; uniform sampler2D tDepth; uniform vec2 uRes; varying vec3 vC; varying float vI,vS,vH,vSpk;
         void main(){
           if (uUseDepth > 0.5 && texture2D(tDepth, gl_FragCoord.xy/uRes).r < 0.99999) discard;
           vec2 q = (gl_PointCoord-0.5); float size = 2.0*(max(vS*3.0,uDefocus+2.0)+vH*2.6+vSpk*7.0)+1.0; q *= size; float r = length(q);
@@ -75,10 +77,11 @@ export class Sky {
           float k = 0.0;
           if (uDefocus > 0.6) {
             float area = 2.0*vS*vS/(2.0*vS*vS+uDefocus*uDefocus); float R = uDefocus+vS*0.7, w = 0.7+vS*0.5;
-            float d = (1.0-smoothstep(R-w,R+w,r))*smoothstep(uObs*R-w,uObs*R+w, r+(uObs<0.05?99.0:0.0));
+            float d = (1.0-smoothstep(R-w,R+w,r))*smoothstep(uObs*R-w,uObs*R+w, length(q-uCol*R*(1.0-uObs)*0.9)+(uObs<0.05?99.0:0.0));
             d *= 0.75+0.35*cos((r/R)*18.0)*smoothstep(4.0,14.0,R)+0.5*smoothstep(R*0.72,R,r);
             k = smoothstep(0.6,2.0,uDefocus/vS); I = mix(I, d*pow(area,0.72)*1.6, k);
           }
+          { float cl = length(uCol); if (cl > 0.02) { vec2 cd = uCol/cl; float t = dot(q,cd), n = q.x*cd.y-q.y*cd.x, wd = vS+0.55*max(t,0.0); I += (1.0-k)*0.6*smoothstep(-vS,vS,t)*exp(-max(t,0.0)/(vS*(0.6+5.0*cl)))*exp(-n*n/(2.0*wd*wd)); } } // mirrors out of line: stars grow a tail
           I += (1.0-k)*0.05*exp(-r/(vH*0.55+0.01))*step(0.01,vH)*(1.0-smoothstep(0.35,0.98,r/(size*0.5)));
           if (uBaht > 0.5) {
             // three gratings, three spikes: the middle one slides sideways with focus error
@@ -230,7 +233,7 @@ export class Sky {
     this.dome.position.copy(p); this.dome.updateMatrixWorld();
     this.group.matrix.copy(this.eph.rot).scale(new THREE.Vector3(R, R, R)).setPosition(p); this.group.updateMatrixWorld(true);
     const s = this.starMat.uniforms;
-    s.uPpr.value = v.pxPerRad; s.uLimit.value = v.limit; s.uGain.value = v.starGain; s.uGamma.value = v.gamma; s.uPsf.value = v.psf; s.uHalo.value = v.halo; s.uDefocus.value = v.defocus; s.uObs.value = v.obstruction;
+    s.uPpr.value = v.pxPerRad; s.uCol.value.set(v.mirrorX ?? 0, v.mirrorY ?? 0); s.uLimit.value = v.limit; s.uGain.value = v.starGain; s.uGamma.value = v.gamma; s.uPsf.value = v.psf; s.uHalo.value = v.halo; s.uDefocus.value = v.defocus; s.uObs.value = v.obstruction;
     s.uSpikes.value = v.spikes; s.uJitter.value = v.jitter; s.uBaht.value = v.bahtinov; s.uShift.value = v.focusShift; s.uTwinkle.value = v.twinkle; s.uRes.value.set(w, h);
     const d = this.domeMat.uniforms; d.uSky.value = v.sky; d.uMilky.value = v.milky; d.uDark.value = v.dark;
     this.deep.gain.value = v.deep; this.deep.uhc.value = v.uhc; this.deep.colour.value = v.colour; this.bodies.gain.value = v.planet; this.bodies.moonGain.value = v.moon; this.bodies.show(v.pxPerRad, this.eph);

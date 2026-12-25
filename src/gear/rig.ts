@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, DEG } from '../core/noise';
 import { POLE, SITE } from '../sky/ephem';
 import * as B from './models';
+import { buildCompass, buildFlashlight, buildHeadlamp } from './tools';
 import { EYEPIECES, FINDERS, HEADS, PART, SCOPES, type EyepieceId, type FinderId, type HeadId, type ScopeId } from './specs';
 
 export type Model = { group: THREE.Group; extra: any };
@@ -18,10 +19,14 @@ export function buildPart(id: string): Model {
     case 'barlow': { const m = B.buildBarlow(); return { group: m.group, extra: m }; }
     case 'eyepiece': { const m = B.buildEyepiece(id as EyepieceId); return { group: m.group, extra: m }; }
     case 'filter': return { group: B.buildFilter(id), extra: null };
+    case 'tool': return id === 'headlamp' ? buildHeadlamp() : id === 'flashlight' ? buildFlashlight() : buildCompass();
     default: return { group: B.buildMask(0.1), extra: null };
   }
 }
 
+/** Shortest distance between two line segments. */
+function gap(p1: THREE.Vector3, q1: THREE.Vector3, p2: THREE.Vector3, q2: THREE.Vector3) { const d1 = q1.clone().sub(p1), d2 = q2.clone().sub(p2), r = p1.clone().sub(p2), a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r), c = d1.dot(r), b = d1.dot(d2), den = a * e - b * b; let s = den > 1e-9 ? clamp((b * f - c * e) / den) : 0, t = (b * s + f) / e; if (t < 0) { t = 0; s = clamp(-c / a); } else if (t > 1) { t = 1; s = clamp((b - c) / a); } return p1.clone().addScaledVector(d1, s).distanceTo(p2.clone().addScaledVector(d2, t)); }
+const STRAIGHT = { x: 0, y: 0 };
 export interface Fit { ok: boolean; why?: string }
 const yes: Fit = { ok: true }, no = (why: string): Fit => ({ ok: false, why });
 
@@ -30,7 +35,7 @@ export class Rig {
   root = new THREE.Group(); private tilt = new THREE.Group();
   base = ''; head: HeadId | '' = ''; weights: string[] = []; scope: ScopeId | '' = ''; finder: FinderId | '' = ''; diagonal = false; barlow = false; eyepiece: EyepieceId | '' = ''; filter = ''; mask = false; capOn = true;
   a = 0; d = 0; swing = 0; dswing = 0;
-  tiltX = 0; tiltZ = 0; polarAz = 0; polarAlt = 0; weightPos = 0.2; slide = 0; finderX = 0; finderY = 0; focus = 0;
+  tiltX = 0; tiltZ = 0; polarAz = 0; polarAlt = 0; weightAt: Record<string, number> = {}; slide = 0; finderX = 0; finderY = 0; focus = 0;
   models: Record<string, Model>;
   flopped = 0; // time since the mount last let go
   constructor(models: Record<string, Model>) { this.models = models; this.root.add(this.tilt); }
@@ -41,6 +46,8 @@ export class Rig {
   get spec() { return this.scope ? SCOPES[this.scope] : null; }
   get headSpec() { return this.head ? HEADS[this.head] : null; }
   get ready() { return !!(this.scope && this.eyepiece && (this.diagonal || !this.spec!.diagonal)); }
+  /** Is the finder pointing where the telescope points, near enough to use? */
+  get finderTrue() { return !!this.finder && Math.hypot(this.finderX, this.finderY) < (this.finder === 'finder850' ? 0.16 : 0.3) * DEG; }
   parts() { return [this.base, this.head, ...this.weights, this.scope, this.finder, this.diagonal ? 'diagonal' : '', this.barlow ? 'barlow' : '', this.eyepiece, this.filter, this.mask ? 'mask' : ''].filter(Boolean); }
 
   /** Can this go on now, and if not, why not? */
@@ -59,6 +66,7 @@ export class Rig {
       case 'diagonal': return !s ? no('This needs a telescope first') : !s.diagonal ? no('This telescope does not need one. Its eyepiece is already on the side') : this.diagonal ? no('It already has one') : this.eyepiece || this.barlow ? no('Take the eyepiece out first') : yes;
       case 'barlow': return !s ? no('This needs a telescope first') : s.diagonal && !this.diagonal ? no('Fit the star diagonal first') : this.eyepiece ? no('Take the eyepiece out first. The Barlow goes in before it') : this.barlow ? no('It already has one') : yes;
       case 'eyepiece': if (id === 'e40' && s && !this.eyepiece && (this.barlow || s.id === 'mak')) return no(`The 40 mm has a wide 2-inch barrel. ${this.barlow ? 'The Barlow' : 'This telescope'} only takes 1.25-inch eyepieces`); return !s ? no('This needs a telescope first') : s.diagonal && !this.diagonal ? no('Fit the star diagonal first') : this.eyepiece ? no('Take the other eyepiece out first') : yes;
+      case 'tool': return no('');
       case 'filter': return !this.eyepiece ? no('Filters screw into an eyepiece. Put an eyepiece in first') : this.filter ? no('Unscrew the other filter first') : yes;
       default: return !s ? no('This goes on the front of a telescope') : this.capOn ? no('Take the dust cap off first') : this.mask ? no('It is already on') : yes;
     }
@@ -75,15 +83,21 @@ export class Rig {
     const r = () => Math.random() * 2 - 1;
     switch (p.kind) {
       case 'base': this.base = id; if (id !== 'dobBase') { const an = Math.random() * 6.28; this.tiltX = Math.cos(an) * 2.6 * DEG; this.tiltZ = Math.sin(an) * 2.6 * DEG; } else { this.tiltX = this.tiltZ = 0; this.a = 0; this.d = 35 * DEG; } break;
-      case 'head': this.head = id as HeadId; this.weightPos = HEADS[this.head].bar[1] * 0.8; if (this.equatorial) { this.a = -90 * DEG; this.d = 0; this.polarAz = (1.6 + Math.random() * 1.2) * (Math.random() < 0.5 ? -1 : 1) * DEG; this.polarAlt = (1.2 + Math.random()) * (Math.random() < 0.5 ? -1 : 1) * DEG; } else { this.a = 0; this.d = 0; this.polarAz = this.polarAlt = 0; } break;
-      case 'weight': this.weights.push(id); break;
+      case 'head': this.head = id as HeadId; if (this.equatorial) { this.a = -90 * DEG; this.d = 0; this.polarAz = (6 + Math.random() * 7) * (Math.random() < 0.5 ? -1 : 1) * DEG; this.polarAlt = (1.2 + Math.random()) * (Math.random() < 0.5 ? -1 : 1) * DEG; } else { this.a = 0; this.d = 0; this.polarAz = this.polarAlt = 0; } break;
+      case 'weight': { const [a, b] = this.nextWeight(); this.weightAt[id] = Math.min(b, this.weights.length ? a + 0.015 : b * 0.6); this.weights.push(id); this.slideWeights(0); break; }
       case 'scope': this.scope = id as ScopeId; this.slide = id === 'dob' ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.035 + Math.random() * 0.025); this.capOn = true; (this.models[id].extra as B.ScopeModel).cap.visible = true; this.focus = 5 * r() + 6; break;
-      case 'finder': this.finder = id as FinderId; { const e = id === 'finder850' ? 1.1 : 1.8, an = Math.random() * 6.28; this.finderX = Math.cos(an) * e * DEG; this.finderY = Math.sin(an) * e * DEG; } break;
+      case 'finder': this.finder = id as FinderId; { const e = id === 'finder850' ? 0.75 : 1.1, an = Math.random() * 6.28, was = this.finderAt[this.scope + id]; if (was) [this.finderX, this.finderY] = was; else { this.finderX = Math.cos(an) * e * DEG; this.finderY = Math.sin(an) * e * DEG; } } break;
       case 'diagonal': this.diagonal = true; break; case 'barlow': this.barlow = true; break; case 'eyepiece': this.eyepiece = id as EyepieceId; break;
       case 'filter': this.filter = id; g.position.y = -0.0265; break; case 'mask': this.mask = true; break;
     }
     this.pose();
   }
+  /** How far down the bar, in metres, the next weight can sit. Weights cannot pass each other. */
+  nextWeight(): [number, number] { const h = this.headSpec!, l = this.weights[this.weights.length - 1]; return [l ? this.weightAt[l] + h.weightStep : h.bar[0], h.bar[1]]; }
+  /** Slides the outermost weight. Going up the bar it pushes the others ahead of it. */
+  slideWeights(by: number) { const h = this.headSpec!, W = this.weights, n = W.length; if (!n) return; const last = W[n - 1]; this.weightAt[last] = clamp(this.weightAt[last] + by, h.bar[0] + (n - 1) * h.weightStep, h.bar[1]); for (let i = n - 2; i >= 0; i--) this.weightAt[W[i]] = Math.min(this.weightAt[W[i]], this.weightAt[W[i + 1]] - h.weightStep); }
+  /** Packs the weights together with the first at `p`. */
+  packWeights(p: number) { this.weights.forEach((w, i) => { this.weightAt[w] = p + i * this.headSpec!.weightStep; }); }
   /** Parts that must come off before this one can. */
   blocker(id: string): Fit {
     const k = PART[id].kind;
@@ -95,10 +109,15 @@ export class Rig {
     const out: string[] = [], k = PART[id].kind;
     if (k === 'scope') for (const x of [this.mask ? 'mask' : '', this.filter, this.eyepiece, this.barlow ? 'barlow' : '', this.diagonal ? 'diagonal' : '', this.finder].filter(Boolean)) out.push(...this.detach(x)); if (k === 'eyepiece' && this.filter) out.push(...this.detach(this.filter));
     this.models[id].group.removeFromParent(); out.push(id);
-    switch (k) { case 'base': this.base = ''; break; case 'head': this.head = ''; break; case 'weight': this.weights = this.weights.filter((w) => w !== id); break; case 'scope': this.scope = ''; break; case 'finder': this.finder = ''; break; case 'diagonal': this.diagonal = false; break; case 'barlow': this.barlow = false; break; case 'eyepiece': this.eyepiece = ''; break; case 'filter': this.filter = ''; break; case 'mask': this.mask = false; }
+    switch (k) { case 'base': this.base = ''; break; case 'head': this.head = ''; break; case 'weight': this.weights = this.weights.filter((w) => w !== id); delete this.weightAt[id]; break; case 'scope': this.scope = ''; break; case 'finder': this.finderAt[this.scope + id] = [this.finderX, this.finderY]; this.finder = ''; break; case 'diagonal': this.diagonal = false; break; case 'barlow': this.barlow = false; break; case 'eyepiece': this.eyepiece = ''; break; case 'filter': this.filter = ''; break; case 'mask': this.mask = false; }
     this.pose(); return out;
   }
   private maskFor = ''; private sizeMask() { if (this.maskFor === this.scope) return; this.maskFor = this.scope; const g = this.models.mask.group; g.clear(); g.add(B.buildMask(SCOPES[this.scope as ScopeId].r + (this.scope === 'refractor' ? 0.0085 : 0.004))); }
+  /** How far each telescope's mirrors are out of line, as a push across the view. A hard knock moves them. */
+  collimation: Record<string, { x: number; y: number }> = {};
+  get mirrors() { return (this.scope && this.collimation[this.scope]) || STRAIGHT; }
+  /** Finders go back on nearly where they were, so each telescope only needs lining up once. */
+  private finderAt: Record<string, [number, number]> = {}; forgetFinders() { this.finderAt = {}; }
   setCap(on: boolean) { this.capOn = on; if (this.scope) (this.models[this.scope].extra as B.ScopeModel).cap.visible = on; }
 
   // ---- weights and balance ----------------------------------------------------------------------
@@ -106,9 +125,15 @@ export class Rig {
   raTorque() {
     if (!this.equatorial) return 0; const h = HEADS[this.head as HeadId]; let t = 0;
     if (this.scope) { const s = SCOPES[this.scope], arm = h.saddle + (this.models[this.scope].extra as B.ScopeModel).axis; t += arm * this.loadMass(); void s; }
-    this.weights.forEach((_, i) => { t -= h.weightMass * (this.weightPos + i * h.weightStep); }); return t;
+    for (const w of this.weights) t -= h.weightMass * this.weightAt[w]; return t;
   }
   private loadMass() { return this.parts().filter((p) => ['scope', 'finder', 'diagonal', 'barlow', 'eyepiece', 'filter', 'mask'].includes(PART[p].kind)).reduce((n, p) => n + PART[p].mass, 0); }
+  /** Turning force of gravity on the RA axis as it stands now, in kg·m. None when the heavy side already hangs straight down. */
+  get pull() { const n = this.nodes; if (!this.equatorial || !n) return 0; const arm = new THREE.Vector3(1, 0, 0).transformDirection(n.ra.matrixWorld); return this.raTorque() * arm.cross(new THREE.Vector3(0, -1, 0)).dot(this.polarAxis()); }
+  /** The heavy side already hangs down, so nothing is left to fall. */
+  get settled() { const n = this.nodes; if (!n) return true; const arm = new THREE.Vector3(1, 0, 0).transformDirection(n.ra.matrixWorld); return arm.y * Math.sign(this.raTorque()) < -0.2; }
+  /** Resistance to turning about the RA axis, in kg·m². */
+  get inertia() { const h = HEADS[this.head as HeadId]; return 0.5 + this.loadMass() * (h.saddle + 0.16) ** 2 + this.weights.reduce((n, w) => n + h.weightMass * this.weightAt[w] ** 2, 0); }
   /** Turning force on the declination axis; positive means front-heavy. */
   decTorque() {
     if (!this.scope || this.base === 'dobBase') return 0; const s = SCOPES[this.scope], m = this.models[this.scope].extra as B.ScopeModel, at = (o: THREE.Object3D, mass: number) => mass * (-o.position.z + this.slide); let t = s.mass * (s.cg + this.slide);
@@ -119,6 +144,7 @@ export class Rig {
   get balanced() { return !this.equatorial || (Math.abs(this.raTorque()) < this.raTolerance && Math.abs(this.decTorque()) < this.decTolerance); }
   /** 0 when balanced, 1 when the motors are struggling. */
   get strain() { return this.equatorial && this.scope ? clamp(Math.max(Math.abs(this.raTorque()) / HEADS[this.head as HeadId].slip, Math.abs(this.decTorque()) / (SCOPES[this.scope].mass * 0.09)) - 0.12) : 0; }
+  /** Too far out of balance for the clutch to hold in every position. */
   get slipping() { return this.equatorial && Math.abs(this.raTorque()) > HEADS[this.head as HeadId].slip; }
 
   // ---- pointing ---------------------------------------------------------------------------------
@@ -127,7 +153,7 @@ export class Rig {
     if (this.base && this.base !== 'dobBase') { const b = this.models[this.base].extra as B.BaseModel, k = b.bubbleR! / (2.6 * DEG); let bx = this.tiltZ * k, bz = -this.tiltX * k; const l = Math.hypot(bx, bz), m = b.bubbleR!; if (l > m) { bx *= m / l; bz *= m / l; } b.bubble!.position.x = bx; b.bubble!.position.z = (b.view!.position.z - 0.05) + bz; }
     if (n) {
       n.az.rotation.y = this.polarAz; if (this.equatorial) n.alt.rotation.x = -(Math.PI / 2 - SITE.lat * DEG) + this.polarAlt; n.ra.rotation.y = this.a + this.swing; n.dec.rotation.x = this.d + this.dswing;
-      if (this.equatorial) { const h = HEADS[this.head as HeadId]; this.weights.forEach((w, i) => { this.models[w].group.position.y = this.weightPos + i * h.weightStep; }); } if (this.scope) this.models[this.scope].group.position.z = -this.slide;
+      if (this.equatorial) for (const w of this.weights) this.models[w].group.position.y = this.weightAt[w]; if (this.scope) this.models[this.scope].group.position.z = -this.slide;
     }
     this.root.updateMatrixWorld(true);
   }
@@ -145,8 +171,9 @@ export class Rig {
     const u = dir.clone().applyQuaternion(q.invert());
     if (!this.equatorial) { const d = clamp(Math.asin(clamp(u.y, -1, 1)), -4 * DEG, 90 * DEG); let a = Math.atan2(-u.x, -u.z); while (a - this.a > Math.PI) a -= 2 * Math.PI; while (a - this.a < -Math.PI) a += 2 * Math.PI; return { a, d }; }
     const b = Math.acos(clamp(u.y, -1, 1)); let best: { a: number; d: number } | null = null, score = 1e9;
-    for (const s of [1, -1]) for (const w of [-2, 0, 2]) { const a = Math.atan2(s * u.x, s * u.z) + w * Math.PI; if (a < -192 * DEG || a > 12 * DEG) continue; const c = Math.max(Math.abs(a - this.a), Math.abs(s * b - this.d)); if (c < score) { score = c; best = { a, d: s * b }; } } return best;
+    for (const s of [1, -1]) for (const w of [-2, 0, 2]) { const a = Math.atan2(s * u.x, s * u.z) + w * Math.PI; if (a < -192 * DEG || a > 12 * DEG) continue; const c = Math.max(Math.abs(a - this.a), Math.abs(s * b - this.d)) + (this.hits(a, s * b) ? 1e6 : 0); if (c < score) { score = c; best = { a, d: s * b }; } } return best;
   }
+  private hits(a: number, d: number) { if (!this.scope) return false; const a0 = this.a, d0 = this.d; this.a = a; this.d = d; this.pose(); const h = this.clash(); this.a = a0; this.d = d0; this.pose(); return h; }
   /** Moves the tube so the view shifts by (x, y) radians: right and up as seen along the tube. */
   nudge(x: number, y: number) {
     const p = this.pointing(); if (!p) return; const right = p.dir.clone().cross(p.up).normalize(), e = 1e-4, a0 = this.a, d0 = this.d, at = (a: number, d: number) => { this.a = a; this.d = d; this.pose(); return this.pointing()!.dir; };
@@ -155,7 +182,18 @@ export class Rig {
     const l = 0.004, A = m[0] * m[0] + m[2] * m[2] + l, C = m[0] * m[1] + m[2] * m[3], D = m[1] * m[1] + m[3] * m[3] + l, bx = m[0] * x + m[2] * y, by = m[1] * x + m[3] * y, det = A * D - C * C;
     this.setAngles(a0 + (D * bx - C * by) / det, d0 + (A * by - C * bx) / det);
   }
-  setAngles(a: number, d: number) { if (this.equatorial) { this.a = clamp(a, -195 * DEG, 15 * DEG); this.d = clamp(d, -150 * DEG, 150 * DEG); } else { this.a = a; this.d = clamp(d, -4 * DEG, 90 * DEG); } this.pose(); }
+  /** Turns the axes. Returns false, and stays put, if the tube would run into the tripod. */
+  setAngles(a: number, d: number) {
+    const a0 = this.a, d0 = this.d, was = this.equatorial && this.clash(); if (this.equatorial) { this.a = clamp(a, -285 * DEG, 105 * DEG); this.d = clamp(d, -150 * DEG, 150 * DEG); } else { this.a = a; this.d = clamp(d, -4 * DEG, 90 * DEG); } this.pose();
+    if (this.equatorial && !was && this.clash()) { this.a = a0; this.d = d0; this.pose(); return false; } return true;
+  }
+  /** Is anything that swings touching a tripod leg or the ground? */
+  clash() {
+    if (!this.head || !this.base || this.base === 'dobBase') return false; const heavy = this.base === 'heavyTripod', T = this.tilt, w = (x: number, y: number, z: number) => T.localToWorld(new THREE.Vector3(x, y, z)), legs: [THREE.Vector3, THREE.Vector3][] = []; for (let i = 0; i < 3; i++) { const an = -Math.PI / 2 + i * 2.0944, f = heavy ? 0.62 : 0.54; legs.push([w(Math.cos(an) * 0.09, heavy ? 0.76 : 0.79, Math.sin(an) * 0.09), w(Math.cos(an) * f, 0.02, Math.sin(an) * f)]); }
+    const hit = (p: THREE.Vector3, q: THREE.Vector3, r: number) => Math.min(p.y, q.y) < 0.03 + r * 0.3 || legs.some(([a, b]) => gap(p, q, a, b) < r + (heavy ? 0.03 : 0.022));
+    if (this.scope) { const g = this.models[this.scope].group, m = this.models[this.scope].extra as B.ScopeModel, s = SCOPES[this.scope]; if (hit(g.localToWorld(m.front.position.clone()), g.localToWorld(new THREE.Vector3(m.front.position.x, m.front.position.y, m.front.position.z + s.len)), s.r)) return true; }
+    if (this.weights.length) { const o = this.models[this.weights[this.weights.length - 1]].group, p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), u = new THREE.Vector3(1, 0, 0).transformDirection(o.matrixWorld).multiplyScalar(0.03); if (hit(p.clone().add(u), p.clone().sub(u), heavy ? 0.09 : 0.065)) return true; } return false;
+  }
 
   // ---- optics -----------------------------------------------------------------------------------
   get power() { return this.scope && this.eyepiece ? (SCOPES[this.scope].focal / EYEPIECES[this.eyepiece].f) * (this.barlow ? 2 : 1) : 0; }

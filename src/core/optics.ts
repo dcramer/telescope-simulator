@@ -13,6 +13,8 @@ export interface Optic {
   seeing: number; uhc: boolean; moonFilter: boolean; capped: boolean; bahtinov: boolean;
   /** stray light from lamps in the yard, 0..1 */
   stray: number; adapted: number;
+  /** mirrors out of line, -1..1 across the view as you see it */
+  mirrors?: { x: number; y: number };
 }
 const RAD = Math.PI / 180;
 export const limitMag = (o: Optic) => 2.3 + 5 * Math.log10(o.aperture) + Math.min(0.5, 0.35 * Math.log10(Math.max(1, o.power / 30)));
@@ -26,21 +28,22 @@ export class OpticsRenderer {
   /** radius of the field circle and scale of the picture, in device pixels */
   radius = 100; ppr = 1000; lean = 1; drift = new THREE.Vector2(); fade = 0;
   private fs: FullScreen;
-  private mBlur = pass(/* glsl */ `varying vec2 vUv; uniform sampler2D tA; uniform vec2 uPx; uniform float uR,uObs;
+  private mBlur = pass(/* glsl */ `varying vec2 vUv; uniform sampler2D tA; uniform vec2 uPx; uniform float uR,uObs; uniform vec2 uCol;
     void main(){ if (uR < 0.7) { gl_FragColor = texture2D(tA,vUv); return; }
-      vec3 s=vec3(0.); float w=0.; for(int i=0;i<56;i++){ float t=(float(i)+.5)/56.; float r=sqrt(mix(uObs*uObs,1.,t)); float a=float(i)*2.399963; s+=min(texture2D(tA,vUv+vec2(cos(a),sin(a))*r*uR*uPx).rgb, 30.0); w+=1.; } gl_FragColor=vec4(s/w,1.); }`,
-    { tA: { value: null }, uPx: { value: new THREE.Vector2() }, uR: { value: 0 }, uObs: { value: 0 } });
+      vec3 s=vec3(0.); float w=0.; for(int i=0;i<56;i++){ float t=(float(i)+.5)/56.; float r=sqrt(mix(uObs*uObs,1.,t)); float a=float(i)*2.399963; s+=min(texture2D(tA,vUv+(vec2(cos(a),sin(a))*r-uCol*(1.0-r)*0.9)*uR*uPx).rgb, 30.0); w+=1.; } gl_FragColor=vec4(s/w,1.); }`,
+    { tA: { value: null }, uPx: { value: new THREE.Vector2() }, uR: { value: 0 }, uObs: { value: 0 }, uCol: { value: new THREE.Vector2() } });
   private mSum = pass(/* glsl */ `varying vec2 vUv; uniform sampler2D tA,tS; uniform vec2 uPx; uniform float uWob,uTime;
     void main(){ vec2 p = vUv/uPx; vec2 o = vec2(sin(p.y*0.021+uTime*6.1)+sin(p.x*0.034-uTime*7.7+p.y*0.013)+0.6*sin(p.y*0.09+uTime*13.0), cos(p.x*0.019+uTime*5.3)+cos(p.y*0.031-uTime*8.3+p.x*0.017)+0.6*cos(p.x*0.083-uTime*11.0));
       vec2 q = vUv+o*uWob*uPx*0.5; vec3 c = texture2D(tA,q).rgb; if (uWob > 0.25) { vec2 e=uPx*uWob*0.6; c = c*0.4+0.15*(texture2D(tA,q+vec2(e.x,0.)).rgb+texture2D(tA,q-vec2(e.x,0.)).rgb+texture2D(tA,q+vec2(0.,e.y)).rgb+texture2D(tA,q-vec2(0.,e.y)).rgb); }
       gl_FragColor = vec4(c + texture2D(tS,vUv).rgb, 1.0); }`,
     { tA: { value: null }, tS: { value: null }, uPx: { value: new THREE.Vector2() }, uWob: { value: 0 }, uTime: { value: 0 } });
-  private mFinal = pass(/* glsl */ `varying vec2 vUv; uniform sampler2D tA,tBloom; uniform vec2 uRes,uDrift,uFlip; uniform float uRad,uTime,uCap,uFade,uGlow,uDaz; uniform vec3 uTint;
+  private mFinal = pass(/* glsl */ `varying vec2 vUv; uniform sampler2D tA,tBloom; uniform vec2 uRes,uDrift,uFlip; uniform float uRad,uTime,uCap,uFade,uGlow,uDaz; uniform vec3 uTint; uniform vec4 uMoonP;
     ${TONEMAP}
     void main(){
       vec2 p = (vUv-0.5)*uRes; float r = length(p)/uRad; vec2 dir = p/max(length(p),1.0);
       vec2 uv = 0.5+(vUv-0.5)*uFlip; float ca = pow(min(r,1.0),4.0)*uRad*0.0022; vec2 e = dir*uFlip*ca/uRes;
       vec3 c = vec3(texture2D(tA,uv+e).r, texture2D(tA,uv).g, texture2D(tA,uv-e).b) + texture2D(tBloom,uv).rgb*0.018; c = c*(1.0-0.5*uDaz) + uDaz*vec3(0.004,0.014,0.009)*exp(-dot(p,p)/(uRad*uRad)*2.5);
+      { float d = max(0.0,length(p*uFlip-uMoonP.xy)-uMoonP.z)/uRad; c += uMoonP.w*vec3(0.86,0.93,1.0)*(0.05*exp(-d*3.2)+0.012*exp(-d*0.9)); } // the Moon lights the edge of the view before it comes in
       c *= uTint*(1.0-0.22*pow(min(r,1.0),3.0))*(1.0-uCap);
       float soft = 1.6/uRad+0.004; float stop = 1.0-smoothstep(1.0-soft,1.0+soft,r);
       // your pupil never sits quite still over the exit pupil
@@ -51,7 +54,7 @@ export class OpticsRenderer {
       vec3 d = toSRGB(eyeCurve(o)); float l = dot(d,vec3(.33));
       d += (hash12(gl_FragCoord.xy+fract(uTime)*vec2(117.0,311.0))-0.5)*mix(0.03,0.01,smoothstep(0.0,0.35,l))*(0.35+0.65*stop);
       gl_FragColor = vec4(d*(1.0-uFade),1.0);
-    }`, { tA: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2() }, uDrift: { value: this.drift }, uFlip: { value: new THREE.Vector2(1, 1) }, uRad: { value: 100 }, uTime: { value: 0 }, uCap: { value: 0 }, uFade: { value: 0 }, uGlow: { value: 1 }, uDaz: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) } });
+    }`, { tA: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2() }, uDrift: { value: this.drift }, uFlip: { value: new THREE.Vector2(1, 1) }, uRad: { value: 100 }, uTime: { value: 0 }, uCap: { value: 0 }, uFade: { value: 0 }, uGlow: { value: 1 }, uDaz: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uMoonP: { value: new THREE.Vector4() } });
 
   constructor(private pipe: Pipeline) {
     this.fs = pipe.fs;
@@ -70,7 +73,7 @@ export class OpticsRenderer {
     const bright = THREE.MathUtils.clamp(Math.pow(ep / 1.5, 0.55), 0.35, 1.25);
     return {
       pxPerRad: this.ppr, limit: limitMag(o) - (1 - o.adapted) * 1.2 - o.stray * 0.8 - (o.moonFilter ? 1.7 : 0) - (o.uhc ? 0.9 : 0) - sky.moonlight * 0.3 - (o.bahtinov ? 1.1 : 0), starGain: 0.12, gamma: 0.42,
-      psf: Math.max(0.8, fwhm * 0.40), halo: 1.1, defocus: o.bahtinov ? 0 : blur, bahtinov: o.bahtinov ? 1 : 0, focusShift: THREE.MathUtils.clamp(Math.sign(o.focusError) * blur * 4.5, -60, 60), obstruction: o.obstruction, spikes: o.spikes ? 1 : 0, jitter: Math.min(3, o.seeing * 0.22 / 3600 * RAD * this.ppr), twinkle: 0.35,
+      psf: Math.max(0.8, fwhm * 0.40), halo: 1.1, mirrorX: o.mirrors ? o.mirrors.x * (o.flip === 'none' ? 1 : -1) : 0, mirrorY: o.mirrors ? -o.mirrors.y * (o.flip === 'invert' ? -1 : 1) : 0, defocus: o.bahtinov ? 0 : blur, bahtinov: o.bahtinov ? 1 : 0, focusShift: THREE.MathUtils.clamp(Math.sign(o.focusError) * blur * 4.5, -60, 60), obstruction: o.obstruction, spikes: o.spikes ? 1 : 0, jitter: Math.min(3, o.seeing * 0.22 / 3600 * RAD * this.ppr), twinkle: 0.35,
       sky: 0.55 * k * stray * uhcSky * moonDim, milky: 0.1 * k * uhcSky, deep: 0.36 * k * (0.35 + 0.65 * o.adapted) * moonDim, planet: 1.0 * bright, moon: 1.15 * Math.sqrt(bright) * moonDim * uhcSky, uhc: o.uhc ? 1 : 0, colour: THREE.MathUtils.clamp((o.aperture - 100) / 250, 0.05, 1), dark: 1,
     };
   }
@@ -89,13 +92,14 @@ export class OpticsRenderer {
     const eq = dir.clone().applyMatrix4(sky.eph.rot.clone().transpose());
     sky.prepare(this.cam, v, w, h, eq, Math.min(5, o.field / 2 * Math.max(1, w / 2 / this.radius)));
     this.cam.layers.set(0); r.setRenderTarget(this.a); r.clear(); if (!o.capped) r.render(scene, this.cam);
-    this.mBlur.uniforms.tA.value = this.a.texture; this.mBlur.uniforms.uPx.value.set(1 / w, 1 / h); this.mBlur.uniforms.uR.value = blurPx(o, this.ppr); this.mBlur.uniforms.uObs.value = o.obstruction;
+    this.mBlur.uniforms.tA.value = this.a.texture; this.mBlur.uniforms.uPx.value.set(1 / w, 1 / h); this.mBlur.uniforms.uR.value = blurPx(o, this.ppr) + Math.hypot(v.mirrorX!, v.mirrorY!) * 3 / 3600 * RAD * this.ppr; this.mBlur.uniforms.uCol.value.set(v.mirrorX!, -v.mirrorY!); this.mBlur.uniforms.uObs.value = o.obstruction;
     this.fs.draw(this.mBlur, this.b);
     this.cam.layers.set(STAR_LAYER); sky.depth(this.a.depthTexture); r.setRenderTarget(this.s); r.setClearColor(0, 1); r.clear();
     const bg = scene.background; scene.background = null; if (!o.capped) r.render(scene, this.cam); scene.background = bg; sky.depth(null);
     const m = this.mSum.uniforms; m.tA.value = this.b.texture; m.tS.value = this.s.texture; m.uPx.value.set(1 / w, 1 / h); m.uWob.value = o.power > 15 ? Math.min(2.2, o.seeing * 0.16 / 3600 * RAD * this.ppr) : 0; m.uTime.value = time % 1000;
     this.fs.draw(this.mSum, this.sum);
     const u = this.mFinal.uniforms; u.tBloom.value = this.pipe.bloom(this.sum.texture); u.tA.value = this.sum.texture; u.uRes.value.set(w, h); u.uRad.value = this.radius; u.uTime.value = time; u.uCap.value = o.capped ? 1 : 0; u.uFade.value = this.fade; u.uDaz.value = this.pipe.dazzle;
+    { const b = sky.eph.bodies.get('Moon')!, m = sky.eph.toWorld(b.dir), q = m.clone().transformDirection(this.cam.matrixWorldInverse), near = -q.z > 0.99 && m.y > 0.02 && !o.capped; u.uMoonP.value.set(near ? q.x / -q.z * this.ppr : 0, near ? q.y / -q.z * this.ppr : 0, b.radius * this.ppr, near ? sky.moonlight * (o.moonFilter ? 0.25 : 1) : 0); }
     // a camera already shows the sky right way round, so only the optics' own flips are applied
     u.uFlip.value.set(o.flip === 'none' ? 1 : -1, o.flip === 'invert' ? -1 : 1); u.uTint.value.set(o.uhc ? 0x9fffe8 : 0xffffff);
     this.fs.draw(this.mFinal, null);

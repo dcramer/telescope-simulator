@@ -88,6 +88,10 @@ light has a real switch that you walk up to and press.
 - **It is your job.** The Field Guide has a "Turn off the lights" step that names whatever is still on and explains why it
   matters. Nothing stops you observing with the porch light on. You just see much less.
 
+The house also has small things to play with. Press E to use them. The cuckoo clock follows game time.
+The timer, record player, music box and toys run in real seconds. The coloured marks on the chimes are a tune.
+These objects give no lesson credit and add no light.
+
 ## Setting up
 
 | Step | What you do | If you skip it |

@@ -128,6 +128,8 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 84 | The sky must look as realistic as possible. It is the most important part of the game | Open | Comes before the furniture and the house: by eye, in the finder, and in every eyepiece |
 | 85 | Real star charts, loaded piece by piece as you point the telescope | Open | Built ahead from public surveys into the game's own files. The game never calls another service. Anything very large becomes a download button, and is kept by the browser |
 | 86 | Relax the hands while walking, grip each part and keep the sleeves and watch clear | In progress | Checked walking, carrying, fitting, balance, controls and mirrors. Long reaches still stretch the arms. |
+| 90 | Give all five rooms more depth and signs of life | Done | Trim, textiles, prints, furniture and small details in all five rooms |
+| 91 | At least fifteen more things to play with and secrets to find indoors | Done | 18 objects with sound and motion, tested with lights on, off and red |
 
 ## Next: the sky
 

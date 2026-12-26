@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { DeepSky } from '../src/sky/deepsky';
+import { StarTiles } from '../src/sky/stars';
+import { describe, expect, it, vi } from 'vitest';
 import { vec } from '../src/sky/ephem';
 import atlas from '../src/data/atlas.json';
 import { TARGETS, MULTIPLES } from '../src/sky/catalog';
@@ -42,5 +45,41 @@ describe('visual pairs', () => {
     const [, , c, , , f] = SYSTEMS.Trapezium[2];
     expect(Math.hypot(f[0]-c[0], f[1]-c[1])).toBeCloseTo(4.6);
     expect(f[2]).toBe(11.5);
+  });
+});
+
+describe('on-demand sky data', () => {
+  it('loads indices only until the player looks near a field', async () => {
+    const requests: string[] = [];
+    vi.stubGlobal('fetch', async (path: string) => {
+      requests.push(path);
+      if (path.endsWith('.bin')) return new Response(new Uint8Array(0));
+      return Response.json(path.endsWith('fields.json')
+        ? { fields: [['M2', 323.362542, -.823306, .3, 15.8]] }
+        : { M2: { half: 14, sb: 15.78 } });
+    });
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'load').mockReturnValue(new THREE.Texture());
+    try {
+      const sky = new DeepSky(), stars = new StarTiles(() => false);
+      await Promise.all([sky.loadMaps('/'), stars.load('/')]);
+      stars.want(vec(50,40), 1, 12);
+      expect(requests.some(p => p.includes('/fields/'))).toBe(false);
+      const render = (cam: THREE.Camera) => sky.group.children.forEach(o => o.onBeforeRender(
+        {} as THREE.WebGLRenderer, new THREE.Scene(), cam, new THREE.BufferGeometry(), new THREE.Material(), sky.group,
+      ));
+      const eye = new THREE.PerspectiveCamera(1);
+      sky.prepare(eye, 13);
+      render(new THREE.PerspectiveCamera(-90,1));
+      expect(load).not.toHaveBeenCalled();
+      render(eye);
+      render(eye);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(load.mock.calls[0][0]).toBe('/deep/M2.webp');
+      stars.want(vec(323.362542,-.823306), 1, 12);
+      expect(requests).toContain('/fields/M2.bin');
+    } finally {
+      load.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

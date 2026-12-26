@@ -1,6 +1,6 @@
 import atlas from '../data/atlas.json';
 import type { Target } from './catalog';
-import { SYSTEMS } from './pairs';
+import { SYSTEMS, ORBITS, relative } from './pairs';
 
 function object(id: keyof typeof atlas, power: string, see: string, name?: string): Target {
   const { ra, dec, kind, mag, size } = atlas[id];
@@ -12,7 +12,9 @@ function object(id: keyof typeof atlas, power: string, see: string, name?: strin
 function pair(id: string, name: string, sub: string, power: string, see: string): Target {
   const [ra, dec, stars] = SYSTEMS[id];
   const mag = -2.5 * Math.log10(stars.reduce((sum, s) => sum + 10 ** (-.4 * s[2]), 0));
-  return { id, name, sub, ra, dec, kind: 'double', mag, size: 1, power, see };
+  const separation = id in ORBITS ? Math.hypot(...relative(id as keyof typeof ORBITS, 2000))
+    : Math.max(...stars.map(([east,north]) => Math.hypot(east,north)));
+  return { id, name, sub, ra, dec, kind: 'double', mag, size: separation / 60, power, see };
 }
 
 export const GUIDE: Target[] = [
@@ -90,10 +92,10 @@ export const GUIDE: Target[] = [
   object('NGC4473', '80x to 120x', 'A small, narrow patch in the curved row of galaxies beyond M86.'),
   object('NGC4477', '80x to 120x', 'A dim round patch north of NGC 4473. Look for the brighter middle.'),
 
-  pair('Castor', 'Castor', 'Alpha Geminorum', '80x to 140x', 'Two white stars very close together. One is a little brighter.'),
-  pair('Rigel', 'Rigel', 'Beta Orionis', '100x to 160x', 'Look for a much fainter point just outside the glare of the bright one.'),
-  pair('Izar', 'Izar', 'Epsilon Boötis', '150x to 220x', 'On a steady night look for a tiny blue-white point beside the orange star.'),
-  pair('Porrima', 'Porrima', 'Gamma Virginis', '120x to 200x', 'Two nearly equal white stars. Wait for the air to steady to see the gap.'),
+  pair('Castor', 'Castor', 'Alpha Geminorum', '180x to 300x', 'Look for a gap between two white stars. One is a little brighter.'),
+  pair('Rigel', 'Rigel', 'Beta Orionis', '150x to 250x', 'Look for a much fainter point just outside the glare of the bright one.'),
+  pair('Izar', 'Izar', 'Epsilon Boötis', '200x to 350x', 'In the larger scopes look for a tiny blue-white point beside the orange star.'),
+  pair('Porrima', 'Porrima', 'Gamma Virginis', '200x to 350x', 'Two nearly equal white stars. In the 80 mm they may look like one oval.'),
   pair('Cyg61', '61 Cygni', 'The Flying Star', '40x to 80x', 'Two orange stars with a clear gap, one slightly dimmer.'),
   pair('CorCaroli', 'Cor Caroli', 'Alpha Canum Venaticorum', '50x to 100x', 'A bright white star and a much fainter companion.'),
   pair('Achird', 'Achird', 'Eta Cassiopeiae', '60x to 110x', 'A yellow star with a much dimmer orange companion.'),

@@ -224,7 +224,7 @@ export class Sky {
     s.uSpikes.value = v.spikes; s.uJitter.value = v.jitter; s.uBaht.value = v.bahtinov; s.uShift.value = v.focusShift; s.uTwinkle.value = v.twinkle; s.uRes.value.set(w, h); this.streak.material.uniforms.uPx.value.set(1 / w, 1 / h);
     const d = this.domeMat.uniforms; d.uSky.value = v.sky; d.uMilky.value = v.milky; d.uGain.value = eyeGain(this.light.total) * v.dark;
     this.deep.gain.value = v.deep * d.uGain.value * 65; s.uSpeck.value = v.speck ?? 0; s.uCap.value = v.cap ?? 60; s.uPrism.value.set(...(v.prism ?? [0, 0])); this.deep.uhc.value = v.uhc; this.deep.colour.value = v.colour; this.deep.depth.value = v.depth ?? 0.2; this.bodies.gain.value = v.planet; this.bodies.moonGain.value = v.moon; this.bodies.show(v.pxPerRad, this.eph, v.res ?? 4e-4);
-    this.deep.limit = v.limit;
+    this.deep.prepare(cam, v.limit);
     if (dir) this.updateFaint(dir, fieldDeg, v.limit); else this.faint.geometry.setDrawRange(0, 0), this.faintKey = '';
   }
   depth(t: THREE.Texture | null) { this.starMat.uniforms.tDepth.value = t; this.starMat.uniforms.uUseDepth.value = t ? 1 : 0; }

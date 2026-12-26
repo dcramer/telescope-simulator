@@ -18,7 +18,17 @@ export class DeepSky {
   /** 0..1: how much faint structure shows. Grows with aperture and with time spent looking. */
   depth = { value: 0.5 };
   private made = new Map<string, { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; d: THREE.Vector3 }>();
-  limit = 6;
+  private limit = 6;
+  private camera?: THREE.Camera;
+  private forward = new THREE.Vector3();
+  private centre = new THREE.Vector3();
+
+  prepare(camera: THREE.Camera, limit: number) {
+    this.camera = camera;
+    this.limit = limit;
+    this.forward.set(0, 0, -1).transformDirection(camera.matrixWorld);
+  }
+
   constructor() {
     const geo = new THREE.PlaneGeometry(2, 2);
     const maps: Smudge[] = [];
@@ -131,9 +141,13 @@ export class DeepSky {
           const resolved = THREE.MathUtils.lerp(m.resolved[Math.floor(at)], m.resolved[Math.ceil(at)], at % 1);
           o.mat.uniforms.uAmp.value = amp * (1 - resolved);
         }
-        if (requested || !(camera instanceof THREE.PerspectiveCamera)) return;
-        // Avoid cube reflections and sub-pixel objects in the unaided view.
-        if (camera.fov >= 10 && (m.half < 9 || camera.aspect === 1)) return;
+        // Reflection probes also visit every mesh. Only the active viewing
+        // camera may request a map, and only near the gaze for a wide view.
+        if (requested || camera !== this.camera || !(camera instanceof THREE.PerspectiveCamera)) return;
+        if (camera.fov >= 10) {
+          this.centre.copy(o.d).transformDirection(this.group.matrixWorld);
+          if (m.half < 9 || this.centre.y < 0 || this.forward.dot(this.centre) < Math.cos(12 * DEG)) return;
+        }
         requested = true;
         loader.load(base + 'deep/' + id + '.webp', texture => {
           texture.colorSpace = THREE.NoColorSpace;

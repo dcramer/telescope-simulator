@@ -624,7 +624,10 @@ private nakedView() { const a = this.adapt, L = this.sky.light, eye = this.pipe.
   /** Writes an object in the Field Guide once you have held a decent view of it for a moment. */
   private observe(o: Optic, dir: THREE.Vector3) {
     if (this.mode !== 'eyepiece' || this.paused || o.capped || o.bahtinov) { this.logT = 0; return; } const blur = Math.abs(o.focusError) / (o.focal / o.aperture) / o.focal / DEG * 3600; let hit: Target | null = null, best = 1;
-    for (const t of TARGETS) { const w = this.targetDir(t); if (w.y < 0.03) continue; const a = w.angleTo(dir) / DEG, lim = Math.max(o.field * 0.36, 0.02); if (a > lim || a / lim > best) continue; const m = t.body ? this.sky.eph.bodies.get(t.body)!.mag : t.mag, dim = ['galaxy', 'nebula', 'globular', 'planetary'].includes(t.kind); if (m > limitMag(o) - (dim ? 3.2 : 1)) continue; if (dim && this.adapt < 0.45 && m > 5) continue; if (blur > Math.max(9, 120 / o.power * 9)) continue; if (['Jupiter', 'Saturn', 'Mars', 'M57', 'NGC7662'].includes(t.id) && o.power < 28) continue; best = a / lim; hit = t; }
+    for (const t of TARGETS) {
+      // M42 and the Trapezium share the same low-power view.
+      if (t.id === 'Trapezium' && o.power < 100) continue;
+      const w = this.targetDir(t); if (w.y < 0.03) continue; const a = w.angleTo(dir) / DEG, lim = Math.max(o.field * 0.36, 0.02); if (a > lim || a / lim > best) continue; const m = t.body ? this.sky.eph.bodies.get(t.body)!.mag : t.mag, dim = ['galaxy', 'nebula', 'globular', 'planetary'].includes(t.kind); if (m > limitMag(o) - (dim ? 3.2 : 1)) continue; if (dim && this.adapt < 0.45 && m > 5) continue; if (blur > Math.max(9, 120 / o.power * 9)) continue; if (['Jupiter', 'Saturn', 'Mars', 'M57', 'NGC7662'].includes(t.id) && o.power < 28) continue; best = a / lim; hit = t; }
     if (hit && !this.seenTonight.includes(plain(hit.name)) && this.progress.logged.has(hit.id)) { this.logT += this.dt; if (this.logT > 2.4) { this.logT = 0; this.seenTonight.push(plain(hit.name)); } return; }
     if (!hit || this.progress.logged.has(hit.id)) { this.logT = 0; return; } this.logT += this.dt; if (this.logT > 2.4) { this.logT = 0; this.seenTonight.push(plain(hit.name)); this.progress.logged.add(hit.id); store.set('log', [...this.progress.logged]); this.sound.logged(); this.say(`You found ${plain(hit.name)}`, 5); this.onLogged(hit); this.onChange(); }
   }

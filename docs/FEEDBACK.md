@@ -100,7 +100,7 @@ A long, careful pass on how the sky looks and how it is simulated. The aim is wh
 
 - Detailed views of the Moon at every power.
 - Eyepieces that behave like real ones.
-- The Pleiades and Orion first, then the other nebulae, clusters and galaxies (#25, #42).
+- The Pleiades and Orion first, then the other nebulae, clusters and galaxies (#25, #42). Added 82 targets and checked the views at 80 and 356 mm. The guide groups targets by height and kind. Still to check against independent observations are the faint gas, cluster membership and close pairs in poor seeing.
 - Different levels of light pollution (Bortle classes), set by picking a place on a map. The place also sets latitude, sky and time. Today the yard is fixed at about 21.1 magnitudes per square arcsecond, which is Bortle 4. `town` in `src/sky/light.ts` sets it.
 - The sky by eye: star colours and sizes, the Milky Way, dusk, haze and cloud (#54).
 

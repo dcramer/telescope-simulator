@@ -119,6 +119,7 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 113 | The closed den door is lit by the wrong room | Done. Each side is lit by the room it faces |
 | 114 | Both compasses are off north (found in review) | In progress. The handheld one is fixed but not measured. The watch is still 47 degrees off while you turn the mount |
 | 115 | Rebuild on Dasengine as an example game there, carrying over as much as possible | Decided on 25 December 2026. This version stays as the reference |
+| 116 | Most things should be held underhand, from below, including the two handles on the 14-inch tube | In progress. The carrying poses are being redone in Blender for the Dasengine version |
 | 302 | Relax the hands while walking, grip each part and keep the sleeves and watch clear | In progress | Checked walking, carrying, fitting, balance, controls and mirrors. Long reaches still stretch the arms. |
 | 303 | Give all five rooms more depth and signs of life | Done | Trim, textiles, prints, furniture and small details in all five rooms |
 | 304 | At least fifteen more things to play with and secrets to find indoors | Done | 18 objects with sound and motion, tested with lights on, off and red |

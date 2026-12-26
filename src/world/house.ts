@@ -83,8 +83,8 @@ export class House {
     return this.lit(room, m.uuid, { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, aoMap: m.aoMap, color: m.color, roughness: m.roughness, metalness: m.metalness, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, ...(m.name === 'brushed_steel' ? { normalMap: this.surf.brushed.normalMap, normalScale: new THREE.Vector2(0.2, 0.2) } : {}) });
   }
   things = new Things(this);
-  readonly furniture = { bed: new THREE.Group(), bath: new THREE.Group(), den: new THREE.Group() };
-  furnishings(r: RoomId) { return r === 'living' || r === 'kitchen' ? this.group : this.furniture[r]; }
+  private readonly furniture = { living: new THREE.Group(), kitchen: new THREE.Group(), bed: new THREE.Group(), bath: new THREE.Group(), den: new THREE.Group() };
+  furnishings(r: RoomId) { return this.furniture[r]; }
   /** How far each window is covered, 0 to 1. */
   cover = { kitchen: 0, living: 0, bed: 0, den: 0 };
   paint(room: RoomId, name: string) { return this.m(room, name as keyof House['PAL']); }
@@ -102,11 +102,12 @@ export class House {
   build(side: THREE.Material, trim: THREE.Material, base: string) {
     const { normalMap, roughnessMap } = scanned('plaster', 0.23); this.surf = { powder: { normalMap, roughnessMap }, floor: scanned('floor', 0.55), oak: scanned('oak'), walnut: scanned('walnut'), weave: scanned('cloth'), conc: scanned('stone', 0.6), brushed: recipes.brushed(), tile: scanned('tile', 1.25), check: scanned('check', 0.75) };
     const out = new Kit(); this.shell(out, side, trim); this.group.add(out.build());
-    const k = new Kit(); this.rooms(k); this.living(k, base); this.kitchen(k); const kits = { living: k, kitchen: k, bed: new Kit(), bath: new Kit(), den: new Kit() };
-    this.bedroom(kits.bed); this.bath(kits.bath); this.den(kits.den, base);
+    const k = new Kit(); this.rooms(k);
+    const kits = { living: new Kit(), kitchen: new Kit(), bed: new Kit(), bath: new Kit(), den: new Kit() };
+    this.living(kits.living, base); this.kitchen(kits.kitchen); this.bedroom(kits.bed); this.bath(kits.bath); this.den(kits.den, base);
     interiors(this, kits);
-    for (const room of ['bed', 'bath', 'den'] as const) {
-      this.furniture[room].add(kits[room].build(false));
+    for (const room of Object.keys(kits) as RoomId[]) {
+      this.furniture[room].add(...kits[room].build(false).children);
       this.group.add(this.furniture[room]);
     }
     this.solid(-4.872, -14.325, 0.926, 0.492);
@@ -287,11 +288,41 @@ export class House {
     for (const [i, l] of (['living', 'porch', 'strings'] as LightId[]).entries()) add(l, 'living', 0.08 + i * 0.14, IZ1, -1); add('porch', null, 0.62, HOUSE.z1, 1); add('strings', null, 0.76, HOUSE.z1, 1);
     add('kitchen', 'kitchen', 2.68, P1, 1); add('bed', 'bed', -3.88, P0, -1); add('bath', 'bath', -1.38, P0, -1); add('den', 'den', 1.32, P0, -1);
   }
+  private frontBounds = new WeakMap<THREE.Object3D, THREE.Box3>();
+  private clipped = false;
+
+  /** Only draw furniture visible through the doorway. Include the mirror's
+   * reflected eye and leave room for movement between camera updates. */
+  private doorway(eye: THREE.Vector3 | undefined, rear: RoomId | null) {
+    if (!rear && !this.clipped) return;
+    this.clipped = !!rear;
+    const [a, b] = INNER[rear === 'bed' ? 0 : rear === 'bath' ? 1 : 2];
+    const mirror = rear === 'bed' ? -2.285 : rear === 'bath' ? -2.1275 : null;
+    const x = eye?.x ?? 0, z = eye?.z ?? 0, depth = P0 - z;
+    const visible = (bounds: THREE.Box3, from: number) => {
+      const left = (a - 0.12 - from) / depth, right = (b + 0.12 - from) / depth;
+      const near = bounds.min.z - z, far = bounds.max.z - z;
+      return bounds.max.x >= from + left * (left < 0 ? far : near)
+        && bounds.min.x <= from + right * (right > 0 ? far : near);
+    };
+    for (const room of [this.furniture.living, this.furniture.kitchen]) for (const o of room.children) {
+      if (!rear) { o.visible = true; continue; }
+      let bounds = this.frontBounds.get(o);
+      if (!bounds) {
+        // The kitchen model includes doors swinging out of its closed bounds.
+        bounds = new THREE.Box3().setFromObject(o).expandByScalar(o.getObjectByName('door_fridge') ? 0.9 : 0.2);
+        this.frontBounds.set(o, bounds);
+      }
+      o.visible = visible(bounds, x) || (mirror !== null && visible(bounds, 2 * mirror - x));
+    }
+  }
+
   /** `level` is each light's dimmer, 0 to 1. */
   update(dt: number, level: Record<LightId, number>) {
     // Each rear room has a solid partition all the way to the front hall.
     const eye = this.things.viewer.cam?.position;
     const rear = eye && eye.z < -14.35 ? this.roomAt(eye.x, eye.z) : null;
+    this.doorway(eye, rear);
     this.furniture.bath.visible = !rear || rear === 'bath';
     this.furniture.den.visible = !rear || rear === 'den';
     this.furniture.bed.visible = !rear || rear === 'bed';

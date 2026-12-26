@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MeshStandardMaterial } from 'three';
+import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera } from 'three';
 import { Kit } from '../src/core/kit';
 import { House, type RoomId } from '../src/world/house';
 import { Miniatures } from '../src/world/miniatures';
@@ -78,4 +78,25 @@ describe('house toys', () => {
     frames(100);
     expect(rocket.position.y).toBeCloseTo(atRest);
   });
+});
+
+it('keeps doorway and mirror sightlines and restores the furniture on leaving', () => {
+  const house = new House();
+  const eye = house.things.viewer.cam = new PerspectiveCamera();
+  const levels = { living: 1, kitchen: 1, bath: 1, den: 1, bed: 1, strings: 0, porch: 0 };
+  function prop(x: number, z: number) {
+    const o = new Mesh(new BoxGeometry(0.1, 0.1, 0.1));
+    o.position.set(x, 1, z);
+    house.furnishings('living').add(o);
+    return o;
+  }
+  const nearDoor = prop(-0.7, -13.45), inMirror = prop(2.15, -11.9), hidden = prop(-5, -12);
+  eye.position.set(-0.7, 1.94, -16.1);
+  house.update(0, levels);
+  expect(nearDoor.visible).toBe(true);
+  expect(inMirror.visible).toBe(true);
+  expect(hidden.visible).toBe(false);
+  eye.position.z = -12;
+  house.update(0, levels);
+  expect(hidden.visible).toBe(true);
 });

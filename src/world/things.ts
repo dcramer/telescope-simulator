@@ -1,3 +1,4 @@
+import { fridgeNotes } from './interiors';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -6,9 +7,9 @@ import { Kit, box, cyl, metricUV, rbox } from '../core/kit';
 import type { House, LightId, RoomId } from './house';
 
 /** Something in the house you can use with one key. */
-export interface Thing { objs: THREE.Object3D[]; label: () => string; use: () => void; reach?: number }
+export interface Thing { room?: RoomId; objs: THREE.Object3D[]; label: () => string; use: () => void; reach?: number }
 export interface Seat { x: number; z: number; seat: number; yaw: number; label: string; at: THREE.Vector3; r: number; lie: boolean }
-export type Noise = 'cupboard' | 'cupboard-shut' | 'drawer' | 'drawer-shut' | 'fridge' | 'fridge-shut' | 'door' | 'doorshut' | 'locked' | 'tap' | 'knob' | 'flush' | 'lid' | 'toast' | 'pop' | 'squeak' | 'cloth' | 'blind' | 'key' | 'spin';
+export type Noise = { hz: number; decay?: number; slide?: number; gain?: number } | 'jingle' | 'ratchet' | 'knock' | 'rustle' | 'cupboard' | 'cupboard-shut' | 'drawer' | 'drawer-shut' | 'fridge' | 'fridge-shut' | 'door' | 'doorshut' | 'locked' | 'tap' | 'knob' | 'flush' | 'lid' | 'toast' | 'pop' | 'squeak' | 'cloth' | 'blind' | 'key' | 'spin';
 interface Mover { o: THREE.Object3D; axis: 'x' | 'y' | 'z'; turn: boolean; to: number; t: number; open: boolean; speed: number; from: number }
 
 const D = Math.PI / 180, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map<string, Promise<THREE.Group>>(), jobs: Promise<unknown>[] = [];
@@ -18,6 +19,7 @@ export const modelsReady = () => Promise.all(jobs);
 
 /** Everything in the house that opens, turns, runs or can be sat on. */
 export class Things {
+  animations: ((dt: number) => void)[] = [];
   list: Thing[] = []; seats: Seat[] = []; inner = [1, 1, 1]; fridge = 0; clock?: THREE.Object3D; onNoise: (n: Noise, at: THREE.Vector3) => void = () => {}; onMove = () => {};
   glowPaint = new THREE.MeshBasicMaterial({ color: 0 }); running = new Map<string, THREE.Vector3>();
   private movers: Mover[] = []; private innerDoors: Mover[] = []; private cloths: { id: keyof House['cover']; sides: THREE.Object3D[]; w: number; half: number }[] = []; private shade?: { cloth: THREE.Object3D; bar: THREE.Object3D; y: number; h: number };
@@ -27,7 +29,7 @@ export class Things {
 
   /** Adds a scanned model, lit by its room. */
   prop(room: RoomId, name: string, x: number, y: number, z: number, ry: number, s = 1, tall = 1, done?: (o: THREE.Object3D) => void) {
-    jobs.push(model(`props/${name}.glb`).then((src) => { const g = src.clone(true); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = this.H.adopt(room, m.material as THREE.MeshStandardMaterial); }); g.position.set(x, y, z); g.rotation.y = ry; g.scale.set(s, s * tall, s); this.H.group.add(g); done?.(g); }));
+    jobs.push(model(`props/${name}.glb`).then((src) => { const g = src.clone(true); g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = this.H.adopt(room, m.material as THREE.MeshStandardMaterial); }); g.position.set(x, y, z); g.rotation.y = ry; g.scale.set(s, s * tall, s); this.H.furnishings(room).add(g); done?.(g); }));
   }
   seat(x: number, z: number, seat: number, yaw: number, label: string, at: THREE.Vector3, r: number, lie = false) { this.seats.push({ x, z, seat, yaw, label, at, r, lie }); }
   private mover(o: THREE.Object3D, axis: Mover['axis'], turn: boolean, to: number, speed = 7): Mover { const m = { o, axis, turn, to, t: 0, open: false, speed, from: turn ? o.rotation[axis] : o.position[axis] }; this.movers.push(m); return m; }
@@ -50,8 +52,34 @@ export class Things {
   }
   /** A real mirror. It draws the room again, so it only works from inside its own room and once a frame. */
   mirror(room: RoomId, g: THREE.BufferGeometry, x: number, y: number, z: number, ry: number) {
-    if (typeof document === 'undefined') return; const r = new Reflector(g, { textureWidth: 768, textureHeight: 768, color: 0xe4eae8, multisample: 4 }), draw = r.onBeforeRender; r.position.set(x, y, z); r.rotation.y = ry; this.H.group.add(r); let frame = -1;
-    r.onBeforeRender = (...a) => { const V = this.viewer; if (a[2] !== V.cam || V.frame === frame || V.room !== room) return; frame = V.frame; V.show(true); draw.apply(r, a); V.show(false); };
+    if (typeof document === 'undefined') return; const r = new Reflector(g, { textureWidth: 576, textureHeight: 576, color: 0xe4eae8, multisample: 4 }), draw = r.onBeforeRender; r.position.set(x, y, z); r.rotation.y = ry; this.H.group.add(r); let frame = -1;
+    // The mirror only sees a small part of the reflected frustum. Crop the
+    // projection to its four corners before Three builds the reflection camera.
+    g.computeBoundingBox();
+    const bounds = g.boundingBox!, clip = new THREE.Matrix4(), point = new THREE.Vector3();
+    const camera = new THREE.PerspectiveCamera();
+    r.onBeforeRender = (...a) => {
+      const V = this.viewer, eye = a[2];
+      if (eye !== V.cam || V.frame === frame || V.room !== room) return;
+      frame = V.frame;
+      clip.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(r.matrixWorld);
+      let l = 1, b = 1, right = -1, top = -1;
+      for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) {
+        point.set(x, y, 0).applyMatrix4(clip);
+        if (point.z > 1) { l = b = -1; right = top = 1; break; }
+        l = Math.min(l, point.x); right = Math.max(right, point.x);
+        b = Math.min(b, point.y); top = Math.max(top, point.y);
+      }
+      l = Math.max(-1, l - 0.01); right = Math.min(1, right + 0.01);
+      b = Math.max(-1, b - 0.01); top = Math.min(1, top + 0.01);
+      if (right <= l || top <= b) return;
+      camera.copy(eye as THREE.PerspectiveCamera, false);
+      const sx = 2 / (right - l), sy = 2 / (top - b);
+      clip.makeScale(sx, sy, 1).setPosition(-sx * (right + l) / 2, -sy * (top + b) / 2, 0);
+      camera.projectionMatrix.premultiply(clip);
+      a[2] = camera;
+      V.show(true); draw.apply(r, a); V.show(false);
+    };
   }
   viewer: { cam: THREE.Camera | null; frame: number; room: string | null; show: (seen: boolean) => void } = { cam: null, frame: 0, room: null, show: () => {} };
   computer(x: number, y: number, z: number) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.59, 0.34), this.screenMat); m.position.set(x, y, z); m.rotation.x = -0.05; this.H.group.add(m); this.screenAt.set(x, y, z); this.list.push({ objs: [m], label: () => `turn the computer ${this.screen ? 'off' : 'on'}`, use: () => { this.screen = !this.screen; this.screenT = 0; this.screenMat.color.set(this.screen ? 0xffffff : 0x050608); this.onNoise('key', m.position); } }); }
@@ -64,13 +92,14 @@ export class Things {
   private tap(o: THREE.Object3D, axis: Mover['axis'], to: number, id: string, at: THREE.Vector3) { const m = this.mover(o, axis, true, to * D); this.list.push({ objs: [o], label: () => `turn the tap ${m.open ? 'off' : 'on'}`, use: () => { m.open = !m.open; this.onNoise('tap', at); if (m.open) this.running.set(id, at); else this.running.delete(id); } }); }
   /** The kitchen and bathroom, with every door and drawer on its own hinge. */
   fittings() {
-    const put = (file: string, room: RoomId) => model(file).then((g) => { g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const src = m.material as THREE.MeshStandardMaterial; if (['stone_counter', 'oak', 'linen', 'navy_paint'].includes(src.name)) m.geometry = metricUV(m.geometry, src.name === 'oak' ? 0.8 : src.name === 'linen' ? 0.25 : 0.9, src.name === 'oak'); m.material = this.H.adopt(room, src); }); this.H.group.add(g); return (n: string) => g.getObjectByName(n)!; });
+    const put = (file: string, room: RoomId) => model(file).then((g) => { g.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const src = m.material as THREE.MeshStandardMaterial; if (['stone_counter', 'oak', 'linen', 'navy_paint'].includes(src.name)) m.geometry = metricUV(m.geometry, src.name === 'oak' ? 0.8 : src.name === 'linen' ? 0.25 : 0.9, src.name === 'oak'); m.material = this.H.adopt(room, src); }); this.H.furnishings(room).add(g); return (n: string) => g.getObjectByName(n)!; });
     const wet = new THREE.MeshStandardMaterial({ color: 0xbfd4da, transparent: true, opacity: 0.42, roughness: 0.05, depthWrite: false });
     jobs.push(put('kitchen.glb', 'kitchen').then((n) => {
       const door = (id: string, to: number, name = 'cupboard', noise: [Noise, Noise] = ['cupboard', 'cupboard-shut'], ax: Mover['axis'] = 'y') => { const o = n(id), m = this.mover(o, ax, true, to * D, 6); this.toggle([o], m, name, noise); return m; };
       for (let i = 1; i <= 3; i++) { door(`door_east_${i}`, -89); door(`door_upper_${i}`, -89); } for (let i = 1; i <= 6; i++) { door(`door_south_${i}`, 89); const o = n(`drawer_south_${i}`); this.toggle([o], this.mover(o, 'z', false, -0.36), 'drawer', ['drawer', 'drawer-shut']); }
       for (const [id, to] of [['drawer_east_1', -0.176], ['drawer_east_2', -0.36]] as [string, number][]) this.toggle([n(id)], this.mover(n(id), 'x', false, to), 'drawer', ['drawer', 'drawer-shut']);
       this.fridgeM = door('door_fridge', -88, 'fridge', ['fridge', 'fridge-shut']); door('door_freezer', -88, 'freezer', ['fridge', 'fridge-shut']); door('door_oven', 89, 'oven', ['cupboard', 'cupboard-shut'], 'z');
+      fridgeNotes(this.H, n('door_fridge'));
       const burners = [[-0.14, -0.18], [0.14, -0.18], [-0.14, 0.18], [0.14, 0.18]], fire = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: 'varying vec2 u; uniform float t; void main(){ float k=fract(u.x*28.0)-0.5, h=u.y/(0.72+0.18*sin(t*19.0+floor(u.x*28.0)*2.4)); float f=smoothstep(0.5,0.12,abs(k)/(1.0-0.75*clamp(h,0.0,1.0)))*(1.0-smoothstep(0.55,1.0,h)); gl_FragColor=vec4(mix(vec3(0.1,0.45,2.6),vec3(0.35,0.3,1.1),h)*f,f); }' });
       for (let i = 1; i <= 5; i++) { const o = n(`knob_stove_${i}`), m = this.mover(o, 'x', true, -130 * D), b = burners[i - 1]; if (b) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.046, 0.024, 56, 1, true), fire); f.position.set(5.93 + b[0], 1.29, -12.16 + b[1]); f.visible = false; this.H.group.add(f); const F = { o: f, on: false, t: 0 }; this.flames.push(F); this.list.push({ objs: [o], label: () => `turn the burner ${m.open ? 'off' : 'on'}`, use: () => { m.open = !m.open; F.on = m.open; this.onNoise('knob', o.position); } }); } else this.list.push({ objs: [o], label: () => `turn the oven ${m.open ? 'off' : 'on'}`, use: () => { m.open = !m.open; this.onNoise('knob', o.position); } }); }
       this.tap(n('tap_kitchen_lever'), 'x', -40, 'sink', this.pour('sink', 2.9, 1.52, 1.09, -10.41, 0.008, wet));
@@ -85,6 +114,7 @@ export class Things {
   private fridgeM?: Mover; lid = () => false;
 
   update(dt: number, level: Record<LightId, number>) {
+    for (const animate of this.animations) animate(dt);
     let busy = false; for (const m of this.movers) { const to = m.open ? 1 : 0; if (m.t === to && m.o.userData.set) continue; m.t += (to - m.t) * (1 - Math.exp(-dt * m.speed)); if (Math.abs(to - m.t) < 0.002) m.t = to; m.o.userData.set = m.t === to; busy = true; const v = (this.innerDoors.includes(m) ? 0 : m.from) + m.to * m.t; if (m.turn) m.o.rotation[m.axis] = v; else m.o.position[m.axis] = v; }
     if (busy) this.onMove(); this.innerDoors.forEach((m, i) => { this.inner[i] = m.t; }); this.fridge = this.fridgeM?.t ?? 0;
     const C = this.H.cover; for (const id of Object.keys(C) as (keyof typeof C)[]) { const to = this.shut[id] ? 1 : 0; C[id] += Math.sign(to - C[id]) * Math.min(Math.abs(to - C[id]), dt * 1.1); }
@@ -98,5 +128,6 @@ export class Things {
     if (this.toastT > 0 && (this.toastT -= dt) <= 0 && this.toastM) { this.toastM.open = false; this.onNoise('pop', this.toastM.o.position); }
   }
   /** Sets the bedside clock to the time of night. */
-  setClock(h: number) { const c = this.clock; if (!c) return; const f = (n: string) => c.getObjectByName(n), a = f('houd_hand'), b = f('minute_hand'), s = f('second_hand'); if (a) a.rotation.z = -(h % 12) / 12 * Math.PI * 2; if (b) b.rotation.z = -(h % 1) * Math.PI * 2; if (s) s.rotation.z = -((h * 60) % 1) * Math.PI * 2; }
+  kitchenClock?: (hour: number) => void;
+  setClock(h: number) { this.kitchenClock?.(h); const c = this.clock; if (!c) return; const f = (n: string) => c.getObjectByName(n), a = f('houd_hand'), b = f('minute_hand'), s = f('second_hand'); if (a) a.rotation.z = -(h % 12) / 12 * Math.PI * 2; if (b) b.rotation.z = -(h % 1) * Math.PI * 2; if (s) s.rotation.z = -((h * 60) % 1) * Math.PI * 2; }
 }

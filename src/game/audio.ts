@@ -220,7 +220,29 @@ export class Sound {
   /** Doors, drawers, taps and the rest of the house. */
   thing(n: Noise, pos: Point) {
     const p = (clip: string, gain: number, o: Play = {}) => this.play(clip, { gain, pos, rate: wobble(0.04), ...o });
-    if (n === 'cupboard') { p('latch', 0.05, { rate: 1.3 }); p('creak', 0.02, { rate: 1.6 }); } else if (n === 'cupboard-shut') p('thud-wood', 0.12, { at: 0.24, rate: 1.5 }); else if (n === 'drawer') { p('bar', 0.05, { cut: 2600, rate: 1.1 }); p('rattle', 0.035, { at: 0.12 }); } else if (n === 'drawer-shut') { p('bar', 0.04, { cut: 2600, rate: 1.25 }); p('thud-wood', 0.1, { at: 0.2, rate: 1.3 }); p('rattle', 0.04, { at: 0.2 }); }
+    if (typeof n === 'object') {
+      const c = this.c;
+      if (!c) return;
+      const pan = this.panner(pos, 1.2, 1), t = c.currentTime, len = n.decay ?? 0.6;
+      pan.connect(this.sfx);
+      // Ringing metal has a short, bright attack above the fundamental.
+      for (const ratio of [1, 2.76, 5.4]) {
+        const o = c.createOscillator(), v = c.createGain(), end = t + len / Math.sqrt(ratio);
+        o.frequency.setValueAtTime(n.hz * ratio, t);
+        if (n.slide) o.frequency.exponentialRampToValueAtTime(n.slide * ratio, end);
+        v.gain.setValueAtTime(0, t);
+        v.gain.linearRampToValueAtTime((n.gain ?? 0.09) / ratio ** 1.6, t + 0.005);
+        v.gain.exponentialRampToValueAtTime(0.00001, end);
+        o.connect(v).connect(pan);
+        if (ratio === 1) o.onended = () => pan.disconnect();
+        o.start(t); o.stop(end);
+      }
+    } else if (n === 'jingle') {
+      for (const at of [0, 0.067, 0.19, 0.39]) p('metal-mid', 0.07, { at, rate: 2.2 * wobble(0.14) });
+    } else if (n === 'ratchet') p('rattle', 0.07, { rate: 1.35 });
+    else if (n === 'knock') p('tap', 0.1, { rate: 1.7 });
+    else if (n === 'rustle') p('page', 0.11);
+    else if (n === 'cupboard') { p('latch', 0.05, { rate: 1.3 }); p('creak', 0.02, { rate: 1.6 }); } else if (n === 'cupboard-shut') p('thud-wood', 0.12, { at: 0.24, rate: 1.5 }); else if (n === 'drawer') { p('bar', 0.05, { cut: 2600, rate: 1.1 }); p('rattle', 0.035, { at: 0.12 }); } else if (n === 'drawer-shut') { p('bar', 0.04, { cut: 2600, rate: 1.25 }); p('thud-wood', 0.1, { at: 0.2, rate: 1.3 }); p('rattle', 0.04, { at: 0.2 }); }
     else if (n === 'fridge') { p('cloth', 0.12, { rate: 0.7 }); p('glass', 0.03, { at: 0.12 }); } else if (n === 'fridge-shut') { p('thud-wood', 0.14, { at: 0.28, cut: 500 }); p('glass', 0.035, { at: 0.3 }); } else if (n === 'door') { p('latch', 0.1); p('creak', 0.05, { at: 0.1 }); } else if (n === 'doorshut') { p('creak', 0.03); p('door-close', 0.2, { at: 0.2 }); } else if (n === 'locked') { p('latch', 0.14); p('rattle', 0.12, { at: 0.12 }); p('latch', 0.1, { at: 0.32 }); }
     else if (n === 'knob') { p('click', 0.1); p('click', 0.08, { at: 0.12 }); } else if (n === 'tap') p('grip', 0.08, { rate: 1.3 }); else if (n === 'lid') p('tap', 0.16, { at: 0.22, rate: 0.9 }); else if (n === 'toast') p('latch', 0.16, { rate: 0.85 }); else if (n === 'pop') { p('latch', 0.2, { rate: 1.15 }); p('metal-mid', 0.05, { at: 0.01, rate: 1.5 }); } else if (n === 'cloth') { p('cloth', 0.16); p('rattle', 0.05, { rate: 1.4 }); p('cloth', 0.1, { at: 0.4 }); } else if (n === 'blind') { p('cloth', 0.1, { rate: 1.3 }); p('bar', 0.05, { rate: 1.6 }); } else if (n === 'key') p('click', 0.1); else if (n === 'spin') p('bar', 0.03, { rate: 1.8 });
     else if (n === 'flush') this.gush(pos, 520, 0.22, 5.5); else if (n === 'squeak') this.squeak(pos);

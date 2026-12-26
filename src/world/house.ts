@@ -1,3 +1,4 @@
+import { interiors, bedspread } from './interiors';
 import { pane } from './traced';
 import * as THREE from 'three';
 import { Kit, box, canvasTex, cyl, metricUV, rbox, turned } from '../core/kit';
@@ -82,6 +83,8 @@ export class House {
     return this.lit(room, m.uuid, { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, aoMap: m.aoMap, color: m.color, roughness: m.roughness, metalness: m.metalness, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, ...(m.name === 'brushed_steel' ? { normalMap: this.surf.brushed.normalMap, normalScale: new THREE.Vector2(0.2, 0.2) } : {}) });
   }
   things = new Things(this);
+  readonly furniture = { bed: new THREE.Group(), bath: new THREE.Group(), den: new THREE.Group() };
+  furnishings(r: RoomId) { return r === 'living' || r === 'kitchen' ? this.group : this.furniture[r]; }
   /** How far each window is covered, 0 to 1. */
   cover = { kitchen: 0, living: 0, bed: 0, den: 0 };
   paint(room: RoomId, name: string) { return this.m(room, name as keyof House['PAL']); }
@@ -99,7 +102,17 @@ export class House {
   build(side: THREE.Material, trim: THREE.Material, base: string) {
     const { normalMap, roughnessMap } = scanned('plaster', 0.23); this.surf = { powder: { normalMap, roughnessMap }, floor: scanned('floor', 0.55), oak: scanned('oak'), walnut: scanned('walnut'), weave: scanned('cloth'), conc: scanned('stone', 0.6), brushed: recipes.brushed(), tile: scanned('tile', 1.25), check: scanned('check', 0.75) };
     const out = new Kit(); this.shell(out, side, trim); this.group.add(out.build());
-    const k = new Kit(); this.rooms(k); this.living(k, base); this.kitchen(k); this.bedroom(k); this.bath(k); this.den(k, base); const g = k.build(false); this.group.add(g);
+    const k = new Kit(); this.rooms(k); this.living(k, base); this.kitchen(k); const kits = { living: k, kitchen: k, bed: new Kit(), bath: new Kit(), den: new Kit() };
+    this.bedroom(kits.bed); this.bath(kits.bath); this.den(kits.den, base);
+    interiors(this, kits);
+    for (const room of ['bed', 'bath', 'den'] as const) {
+      this.furniture[room].add(kits[room].build(false));
+      this.group.add(this.furniture[room]);
+    }
+    this.solid(-4.872, -14.325, 0.926, 0.492);
+    this.solid(-2.61, -10.445, 0.99, 0.46);
+    this.solid(3.914, -14.329, 1.72, 0.472);
+    const g = k.build(false); this.group.add(g);
     this.doors(); this.plates(); this.things.fittings(); this.update(0, {} as Record<LightId, number>);
   }
 
@@ -122,7 +135,12 @@ export class House {
     let u = x0; for (const [a, b] of INNER) { c(u, a, P0, P1); u = b; } c(u, x1, P0, P1); c(-2.26, -2.14, z0, P0); c(0.74, 0.86, z0, P0); c(1.14, 1.26, P1, -12.7); this.colliders.push(this.doorBox);
   }
   private rooms(k: Kit) {
-    const { m } = this, w = (r: RoomId, p: Parameters<House['m']>[1], n: '+x' | '-x' | '+z' | '-z', at: number, a: number, b: number, h: Hole[] = [], y0 = F, tile = 0.4) => { this.skin(k, this.m(r, p), n, at, a, b, y0, C, h, tile); if (y0 === F) for (const [u0, u1] of gaps(a, b, h.filter((q) => q[2] <= F))) this.base(k, r, n, at, u0, u1); };
+    const { m } = this, w = (r: RoomId, p: Parameters<House['m']>[1], n: '+x' | '-x' | '+z' | '-z', at: number, a: number, b: number, h: Hole[] = [], y0 = F, tile = 0.4) => { this.skin(k, this.m(r, p), n, at, a, b, y0, C, h, tile); if (y0 === F) {
+      const x = n[1] === 'x', side = n[0] === '+' ? 1 : -1;
+      k.add(this.m(r, 'white'), x ? box(0.029, 0.036, b - a) : box(b - a, 0.036, 0.029),
+        x ? at + side * 0.0145 : (a + b) / 2, C - 0.018, x ? (a + b) / 2 : at + side * 0.0145);
+    }
+    if (y0 === F) for (const [u0, u1] of gaps(a, b, h.filter((q) => q[2] <= F))) this.base(k, r, n, at, u0, u1); };
     const gaps = (a: number, b: number, h: Hole[]) => { const o: [number, number][] = []; let u = a; for (const q of h) { if (q[0] < a || q[1] > b) continue; if (q[0] - 0.07 > u) o.push([u, q[0] - 0.07]); u = q[1] + 0.07; } if (b > u) o.push([u, b]); return o; };
     w('living', 'paint', '-z', IZ1, IX0, 1.2, SOUTH); w('kitchen', 'sage', '-z', IZ1, 1.2, IX1, SOUTH); w('living', 'paint', '+x', IX0, P1, IZ1); w('kitchen', 'sage', '-x', IX1, P1, IZ1); w('living', 'paint', '+z', P1, IX0, 1.2, INNER); w('kitchen', 'sage', '+z', P1, 1.2, IX1, INNER);
     w('living', 'paint', '-x', 1.14, P1, -12.7); w('kitchen', 'sage', '+x', 1.26, P1, -12.7); k.add(this.m('living', 'white'), rbox(0.15, C - F, 0.05, 0.004), 1.2, (C + F) / 2, -12.69); k.add(this.m('living', 'white'), rbox(0.15, 0.34, 2.55, 0.006), 1.2, C - 0.16, -11.42);
@@ -142,19 +160,36 @@ export class House {
     // a front door you will not need tonight
     k.at(IX0 + 0.03, F, -12.55, [0, Math.PI / 2, 0], () => { const D = new Kit(); this.panelDoor(D, 'living', 0.92, 2.06, 1, 'walnut'); const g = D.build(false); g.position.set(IX0 + 0.03, F, -12.55); g.rotation.y = Math.PI / 2; this.group.add(g); this.things.front(g); for (const x of [-0.05, 0.97]) k.add(this.m('living', 'white'), rbox(0.09, 2.14, 0.05), x, 1.07, 0); k.add(this.m('living', 'white'), rbox(1.12, 0.09, 0.05), 0.46, 2.13, 0); });
   }
-  private base(k: Kit, r: RoomId, n: string, at: number, a: number, b: number) { const L = b - a, x = n[1] === 'x', s = n[0] === '+' ? 1 : -1; k.add(this.m(r, 'white'), x ? box(0.016, 0.11, L) : box(L, 0.11, 0.016), x ? at + s * 0.008 : (a + b) / 2, F + 0.055, x ? (a + b) / 2 : at + s * 0.008); }
-  private panelDoor(k: Kit, r: RoomId, w: number, h: number, dir: number, mat: 'white' | 'walnut' = 'white') { const m = this.m(r, mat); k.add(m, rbox(w, h, 0.036, 0.003), dir * w / 2, h / 2 + 0.005, 0); for (const [y, q] of [[0.52, 0.72], [1.46, 0.92]]) for (const u of [0.28, 0.72]) for (const z of [-0.018, 0.018]) k.add(m, rbox(w * 0.32, q, 0.012, 0.005), dir * w * u, y, z); for (const z of [-1, 1]) { k.add(this.m(r, 'brass'), cyl(0.026, 0.026, 0.012, 20), dir * (w - 0.07), 0.98, z * 0.024, [Math.PI / 2, 0, 0]); k.add(this.m(r, 'brass'), new THREE.SphereGeometry(0.027, 18, 12), dir * (w - 0.07), 0.98, z * 0.062); } }
+  private base(k: Kit, r: RoomId, n: string, at: number, a: number, b: number) { const L = b - a, x = n[1] === 'x', s = n[0] === '+' ? 1 : -1;
+    for (const [width, height, y] of [[0.021, 0.012, F + 0.109], [0.026, 0.018, F + 0.01]]) {
+      k.add(this.m(r, 'white'), x ? box(width, height, L) : box(L, height, width),
+        x ? at + s * width / 2 : (a + b) / 2, y, x ? (a + b) / 2 : at + s * width / 2);
+    }
+    k.add(this.m(r, 'white'), x ? box(0.016, 0.11, L) : box(L, 0.11, 0.016), x ? at + s * 0.008 : (a + b) / 2, F + 0.055, x ? (a + b) / 2 : at + s * 0.008); }
+  private panelDoor(k: Kit, r: RoomId, w: number, h: number, dir: number, mat: 'white' | 'walnut' = 'white') { const m = this.m(r, mat); k.add(m, rbox(w, h, 0.036, 0.003), dir * w / 2, h / 2 + 0.005, 0); for (const [y, q] of [[0.52, 0.72], [1.46, 0.92]]) for (const u of [0.28, 0.72]) for (const z of [-0.018, 0.018]) k.add(m, rbox(w * 0.32, q, 0.012, 0.005), dir * w * u, y, z); for (const z of [-1, 1]) { k.add(this.m(r, 'brass'), cyl(0.026, 0.026, 0.012, 20), dir * (w - 0.07), 0.98, z * 0.024, [Math.PI / 2, 0, 0]); k.add(this.m(r, 'brass'), cyl(0.012, 0.012, 0.024, 12), dir * (w - 0.07), 0.98, z * 0.034, [Math.PI / 2, 0, 0]); k.add(this.m(r, 'brass'), new THREE.SphereGeometry(0.027, 18, 12), dir * (w - 0.07), 0.98, z * 0.062); } }
 
   private solid(x: number, z: number, w: number, d: number) { this.colliders.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y1: F + 0.86 }); }
   private frame(k: Kit, r: RoomId, map: THREE.Texture, w: number, h: number, x: number, y: number, z: number, ry: number) { k.at(x, y, z, [0, ry, 0], () => { k.add(this.m(r, 'black'), rbox(w + 0.09, h + 0.09, 0.025, 0.004), 0, 0, 0.013); k.add(this.m(r, 'white'), box(w + 0.05, h + 0.05, 0.002), 0, 0, 0.026); k.add(this.lit(r, 'art' + map.uuid, { map, roughness: 0.35 }), new THREE.PlaneGeometry(w, h), 0, 0, 0.0285); }); }
   private art(url: string, sx = 1, ox = 0) { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = sx; t.offset.x = ox; t.anisotropy = 8; return t; }
   private rug(k: Kit, r: RoomId, x: number, z: number, w: number, d: number, a: string, b: string, c: string) {
     const t = canvasTex(512, 384, (g) => { g.fillStyle = a; g.fillRect(0, 0, 512, 384); g.strokeStyle = b; g.lineWidth = 10; g.strokeRect(22, 22, 468, 340); g.lineWidth = 3; g.strokeRect(38, 38, 436, 308); for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) { const X = 72 + i * 46, Y = 77 + j * 46; g.fillStyle = (i + j) % 2 ? b : c; g.beginPath(); g.moveTo(X, Y - 17); g.lineTo(X + 17, Y); g.lineTo(X, Y + 17); g.lineTo(X - 17, Y); g.fill(); } const q = rng(4); for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${q() < 0.5 ? '0,0,0' : '255,255,255'},.07)`; g.fillRect(q() * 512, q() * 384, 3, 1); } });
+    const fringe = this.m(r, 'linen');
+    if (w > 1.3) for (const side of [-1, 1]) for (let i = 0; i < 75; i++) {
+      const l = 0.025 + 0.011 * Math.cos(i * 67);
+      k.add(fringe, box(l, 0.004, d / 145), x + side * (w + l) / 2, F + 0.003, z + d * (i - 37) / 76);
+    }
     k.add(this.lit(r, 'rug' + a, { map: t, roughness: 1 }), box(w, 0.014, d), x, F + 0.007, z);
   }
-  private shade(k: Kit, r: RoomId, x: number, y: number, z: number, r0 = 0.13, r1 = 0.19, h = 0.24) { k.add(this.glow[r], cyl(r0, r1, h, 40, true), x, y, z); k.add(this.glow[r], cyl(r0 - 0.004, r1 - 0.004, h, 40, true).scale(-1, 1, 1), x, y, z); }
+  private shade(k: Kit, r: RoomId, x: number, y: number, z: number, r0 = 0.13, r1 = 0.19, h = 0.24) {
+    for (const sign of [-1, 1]) k.add(this.m(r, 'brass'), new THREE.TorusGeometry(sign === 1 ? r0 : r1, 0.004, 6, 40), x, y + sign * h / 2, z, [Math.PI / 2, 0, 0]);
+    k.add(this.glow[r], cyl(r0, r1, h, 40, true), x, y, z); k.add(this.glow[r], cyl(r0 - 0.004, r1 - 0.004, h, 40, true).scale(-1, 1, 1), x, y, z); }
   private tableLamp(k: Kit, r: RoomId, x: number, y: number, z: number, m: 'china' | 'brass' | 'terra' = 'china') { k.add(this.m(r, m), turned([[0, 0], [0.07, 0], [0.075, 0.015], [0.05, 0.03], [0.085, 0.12], [0.07, 0.2], [0.022, 0.25], [0.014, 0.29], [0, 0.29]], 32), x, y, z); k.add(this.m(r, 'brass'), cyl(0.006, 0.006, 0.16, 10), x, y + 0.34, z); this.shade(k, r, x, y + 0.42, z, 0.1, 0.16, 0.2); }
-  private books(k: Kit, r: RoomId, x0: number, x1: number, y: number, z: number, max: number, seed: number) { const q = rng(seed), cols = ['bkBlue', 'bkRust', 'bkOchre', 'bkGreen', 'linen', 'bkPlum', 'black'] as const; for (let x = x0; x < x1 - 0.03;) { if (q() < 0.08) { x += 0.08 + q() * 0.1; continue; } const w = 0.018 + q() * 0.03, h = max * (0.68 + q() * 0.3), d = 0.15 + q() * 0.05; k.add(this.m(r, cols[Math.floor(q() * 7)]), rbox(w, h, d, 0.002, 1), x + w / 2, y + h / 2, z + 0.01, [0, 0, q() < 0.06 ? 0.12 : 0]); if (q() < 0.6) for (const t of q() < 0.5 ? [0.82, 0.78] : [0.7]) k.add(this.m(r, 'brass'), box(w * 0.8, 0.0025, 0.001), x + w / 2, y + h * t, z + 0.01 + d / 2 + 0.0006); x += w + 0.0015; } }
+  private books(k: Kit, r: RoomId, x0: number, x1: number, y: number, z: number, max: number, seed: number) { const q = rng(seed), cols = ['bkBlue', 'bkRust', 'bkOchre', 'bkGreen', 'linen', 'bkPlum', 'black'] as const; for (let x = x0; x < x1 - 0.03;) { if (q() < 0.08) { x += 0.08 + q() * 0.1; continue; } const w = Math.min(x1 - x, 0.018 + q() * 0.03), h = max * (0.68 + q() * 0.3), d = 0.15 + q() * 0.05; k.add(this.m(r, cols[Math.floor(q() * 7)]), rbox(w, h, d, 0.002, 1), x + w / 2, y + h / 2, z + 0.01, [0, 0, q() < 0.06 ? 0.012 : 0]); if (w > 0.037) {
+        k.add(this.m(r, 'linen'), box(w * 0.72, h * 0.23, 0.001), x + w / 2, y + h * 0.46, z + 0.011 + d / 2);
+        for (let i = 0; i < 3; i++) k.add(this.m(r, 'bkBlue'), box(w * (i === 1 ? 0.36 : 0.57), 0.002, 0.001),
+          x + w / 2, y + h * (0.52 - i * 0.045), z + 0.012 + d / 2);
+      }
+      if (q() < 0.6) for (const t of q() < 0.5 ? [0.82, 0.78] : [0.7]) k.add(this.m(r, 'brass'), box(w * 0.8, 0.0025, 0.001), x + w / 2, y + h * t, z + 0.01 + d / 2 + 0.0006); x += w + 0.0015; } }
   private shelf(k: Kit, r: RoomId, x: number, z: number, ry: number, w: number, h: number, n: number, seed: number, mat: 'oak' | 'walnut' = 'oak') {
     const M = this.m(r, mat), d = 0.3; k.at(x, F, z, [0, ry, 0], () => { for (const s of [-1, 1]) k.add(M, box(0.028, h, d, 0.8), s * (w / 2 - 0.014), h / 2, 0); k.add(M, box(w, h, 0.012, 0.8), 0, h / 2, -d / 2 + 0.006); for (let i = 0; i <= n; i++) { const y = 0.05 + i * (h - 0.065) / n; k.add(M, box(w - 0.05, 0.026, d - 0.01, 0.8, true), 0, y, 0); if (i < n) this.books(k, r, -w / 2 + 0.05, w / 2 - 0.05, y + 0.014, 0.02, (h - 0.065) / n - 0.06, seed + i); } });
     const q = Math.abs(Math.sin(ry)) > 0.5; this.solid(x, z, q ? d : w, q ? w : d);
@@ -193,9 +228,16 @@ export class House {
   }
   private bedroom(k: Kit) {
     const M = (n: Parameters<House['m']>[1]) => this.m('bed', n); this.rug(k, 'bed', -5.5, -16, 2.6, 2.6, '#c9bda6', '#7d8a86', '#a69a80');
-    k.add(M('walnut'), metricUV(rbox(0.06, 1.1, 1.72, 0.015), 0.8), -7.78, F + 0.55, -16); k.add(M('walnut'), metricUV(rbox(2.05, 0.22, 1.66, 0.015), 0.8), -6.74, F + 0.22, -16); k.add(M('linen'), metricUV(rbox(1.98, 0.2, 1.58, 0.06, 4), 0.3), -6.74, F + 0.42, -16); k.add(M('quilt'), metricUV(rbox(1.4, 0.13, 1.72, 0.05, 4), 0.3), -6.4, F + 0.485, -16); k.add(M('linen'), metricUV(rbox(0.2, 0.145, 1.73, 0.05, 4), 0.3), -7.08, F + 0.487, -16); for (const z of [-16.4, -15.6]) k.add(M('linen'), metricUV(rbox(0.42, 0.15, 0.66, 0.07, 5), 0.3), -7.46, F + 0.6, z, [0, 0, -0.35]); this.solid(-6.74, -16, 2.1, 1.7);
+    k.add(M('walnut'), metricUV(rbox(0.06, 1.1, 1.72, 0.015), 0.8), -7.78, F + 0.55, -16); k.add(M('walnut'), metricUV(rbox(2.05, 0.22, 1.66, 0.015), 0.8), -6.74, F + 0.22, -16); k.add(M('linen'), metricUV(rbox(1.98, 0.2, 1.58, 0.06, 4), 0.3), -6.74, F + 0.42, -16); bedspread(k, M('quilt'), M('linen')); for (const z of [-16.4, -15.6]) k.add(M('linen'), metricUV(rbox(0.42, 0.15, 0.66, 0.07, 5), 0.3), -7.46, F + 0.6, z, [0, 0, -0.35]); this.solid(-6.74, -16, 2.1, 1.7);
     for (const z of [-14.9, -17.1]) { k.add(M('walnut'), metricUV(rbox(0.42, 0.5, 0.46, 0.01), 0.8), -7.55, F + 0.27, z); k.add(M('brass'), cyl(0.009, 0.012, 0.016, 14), -7.334, F + 0.36, z, [0, 0, Math.PI / 2]); this.solid(-7.55, z, 0.44, 0.48); this.tableLamp(k, 'bed', -7.5, F + 0.52, z, 'china'); }
     k.add(M('oak'), metricUV(rbox(0.46, 0.84, 1.36, 0.008), 0.8, true), -2.51, F + 0.44, -16.5); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) { k.add(M('oak'), metricUV(rbox(0.016, 0.24, 0.62, 0.004), 0.8, true), -2.745, F + 0.18 + i * 0.26, -16.5 + s * 0.33); k.add(M('black'), cyl(0.006, 0.006, 0.12, 8), -2.77, F + 0.18 + i * 0.26, -16.5 + s * 0.33, [Math.PI / 2, 0, 0]); } this.solid(-2.5, -16.5, 0.5, 1.38); this.things.mirror('bed', new THREE.CircleGeometry(0.34, 48), -2.285, F + 1.42, -16.5, -Math.PI / 2); k.add(M('walnut'), new THREE.TorusGeometry(0.35, 0.014, 10, 60), -2.28, F + 1.42, -16.5, [0, -Math.PI / 2, 0]);
+    for (const z of [-14.9, -17.1]) {
+      k.add(M('walnut'), box(0.38, 0.02, 0.4, 0.8), -7.55, F + 0.01, z);
+      for (const h of [0.14, 0.36]) k.add(M('walnut'), box(0.014, 0.196, 0.407, 0.67), -7.335, F + h, z);
+    }
+    k.add(M('walnut'), box(0.414, 0.02, 1.26, 0.8), -2.51, F + 0.01, -16.5);
+    for (const x of [-7.62, -5.86]) for (const z of [-15.27, -16.73])
+      k.add(M('walnut'), cyl(0.052, 0.039, 0.115, 16), x, F + 0.057, z);
     this.curtains(k, 'bed', NORTH[0], IZ0, 1); this.things.prop('bed', 'potted_plant_02', -2.75, F, -17.35, 2, 0.95); this.things.prop('bed', 'alarm_clock_01', -7.42, F + 0.52, -15.12, 1.35, 1, 1, (o) => { this.things.clock = o; }); this.things.seat(-7.0, -16, F + 0.5, -Math.PI / 2, 'lie on the bed', new THREE.Vector3(-6.6, F + 0.5, -16), 0.9, true); this.ceilingStars();
   }
   private bath(k: Kit) {
@@ -209,7 +251,10 @@ export class House {
     const M = (n: Parameters<House['m']>[1]) => this.m('den', n); this.rug(k, 'den', 3.4, -15.7, 2.5, 1.8, '#25384a', '#c49a52', '#8a4030');
     k.add(M('oak'), metricUV(rbox(1.66, 0.04, 0.7, 0.008), 0.8, true), 3.5, F + 0.74, -17.46); for (const s of [-1, 1]) for (const t of [-1, 1]) k.add(M('black'), box(0.03, 0.72, 0.03), 3.5 + s * 0.78, F + 0.36, -17.46 + t * 0.3); this.solid(3.5, -17.46, 1.68, 0.72);
     k.add(M('black'), rbox(0.62, 0.38, 0.025, 0.008), 3.55, F + 1.05, -17.6, [-0.05, 0, 0]); this.things.computer(3.55, F + 1.052, -17.585); k.add(M('black'), cyl(0.014, 0.014, 0.14, 12), 3.55, F + 0.82, -17.62); k.add(M('black'), rbox(0.24, 0.012, 0.17), 3.55, F + 0.767, -17.6); k.add(M('black'), rbox(0.43, 0.016, 0.13, 0.004), 3.55, F + 0.77, -17.3); k.add(this.standby, box(0.012, 0.004, 0.002), 3.82, F + 0.875, -17.58); k.add(M('linen'), rbox(0.21, 0.02, 0.29, 0.003), 4.08, F + 0.77, -17.38, [0, -0.2, 0]);
-    this.things.prop('den', 'desk_lamp_arm_01', 2.86, F + 0.86, -17.58, 0.1, 0.92); k.add(this.glow.den, new THREE.SphereGeometry(0.02, 14, 10), 2.8, F + 1.47, -17.42);
+    // Seat the clamp in a weighted foot and face the shade towards the keyboard.
+    k.add(M('black'), turned([[0.091, 0], [0.091, 0.015], [0.064, 0.024], [0.027, 0.027], [0.022, 0.077], [0, 0.077]]), 2.86, 1.12, -17.51);
+    this.things.prop('den', 'desk_lamp_arm_01', 2.86, 1.201, -17.51, Math.PI + 0.1, 0.92);
+    k.add(this.glow.den, new THREE.SphereGeometry(0.026, 14, 10), 2.889, 1.8, -17.33);
     k.at(3.45, F, -16.62, [0, 2.75, 0], () => { k.add(M('armchair'), metricUV(rbox(0.5, 0.08, 0.48, 0.03, 4), 0.25), 0, 0.47, 0); k.add(M('armchair'), metricUV(rbox(0.46, 0.5, 0.06, 0.03, 4), 0.25), 0, 0.82, -0.24, [-0.12, 0, 0]); k.add(M('steel'), cyl(0.022, 0.022, 0.34, 16), 0, 0.26, 0); for (let i = 0; i < 5; i++) { const a = i * 1.2566; k.add(M('black'), rbox(0.3, 0.025, 0.04), Math.cos(a) * 0.15, 0.09, Math.sin(a) * 0.15, [0, -a, 0]); k.add(M('black'), new THREE.SphereGeometry(0.03, 12, 8), Math.cos(a) * 0.29, 0.032, Math.sin(a) * 0.29); } }); this.solid(3.45, -16.62, 0.5, 0.5); this.things.seat(3.45, -16.6, F + 0.5, 0, 'sit at the desk', new THREE.Vector3(3.45, F + 0.55, -16.62), 0.36);
     this.shelf(k, 'den', 6.07, -16.6, -Math.PI / 2, 1.6, 2.1, 5, 20); this.shelf(k, 'den', 1.03, -16.6, Math.PI / 2, 1.3, 1.1, 3, 40);
     // globe of the Moon on the low shelf, a reading chair, a chart of the lunar near side
@@ -244,6 +289,12 @@ export class House {
   }
   /** `level` is each light's dimmer, 0 to 1. */
   update(dt: number, level: Record<LightId, number>) {
+    // Each rear room has a solid partition all the way to the front hall.
+    const eye = this.things.viewer.cam?.position;
+    const rear = eye && eye.z < -14.35 ? this.roomAt(eye.x, eye.z) : null;
+    this.furniture.bath.visible = !rear || rear === 'bath';
+    this.furniture.den.visible = !rear || rear === 'den';
+    this.furniture.bed.visible = !rear || rear === 'bed';
     this.swing += ((this.doorOpen ? 1 : 0) - this.swing) * (1 - Math.exp(-dt * 6)); this.leaves.forEach((g, i) => { g.rotation.y = (i ? -1 : 1) * this.swing * 1.62; }); this.solidDoors();
     this.things.update(dt, level); this.things.inner.forEach((t, i) => { const a = 1.72 * t, l = this.doorLines[i + 2]; l.x1 = l.x0 - 0.86 * Math.cos(a); l.z1 = l.z0 - 0.86 * Math.sin(a); });
     const ajar = (a: RoomId, b: RoomId) => { const i = ['bed', 'bath', 'den'].findIndex((r) => r === a || r === b); return i < 0 ? 1 : this.things.inner[i]; };

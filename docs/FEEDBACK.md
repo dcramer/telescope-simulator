@@ -93,6 +93,8 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 87 | Would Dasengine be a better base than Three.js? | Decided | Not now. It would mean rewriting the game in Rust, and it does not fix the arms. Look again for several players in one yard |
 | 88 | After fitting a low part you stayed crouched | Done | You stand up again |
 | 89 | Pointing at the diagonal offered to remove it while the eyepiece was still in it | Done | It takes the eyepiece out first |
+| 90 | Give all five rooms more depth and signs of life | Done | Trim, textiles, prints, furniture and small details in all five rooms |
+| 91 | At least fifteen more things to play with and secrets to find indoors | Done | 18 objects with sound and motion, tested with lights on, off and red |
 
 ## Next: the sky
 

@@ -95,6 +95,11 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 89 | Pointing at the diagonal offered to remove it while the eyepiece was still in it | Done | It takes the eyepiece out first |
 | 90 | The sky must be perfect: extraordinarily in-depth and accurate | In progress | Positions now checked in tests against NASA/JPL Horizons. Added: bending of light by the air, moon shadows on Jupiter, the Red Spot's real drift, Saturn's five brightest moons, lunar eclipses, zodiacal light, five stars that change, Comet NEOWISE in July 2020, satellites and aeroplanes. About 40 more deep-sky objects are being added in their own thread |
 | 91 | Lots of fun little Easter eggs in the house, and depth everywhere | In progress | In its own thread |
+| 92 | A pink glowing ball in the dusk sky looks bad; stars must not be glowing balls | In progress. Bright stars had a false ring and a wide glow that only showed on high-density screens. Both removed |
+| 93 | Aiming at Vega shows no bright star | In progress. Bright stars show at dusk; they show in the finders at the right size; the red dot adds light and does not cover the star |
+| 94 | Whatever you point at must be the same in every view, and zooming in must be true | In progress. Every view is drawn at its exact magnification. Measured: 1x, 8x, 51x and 226x, target centred |
+| 95 | Polar alignment does not work by hand | Open |
+| 96 | The mount locks to the tripod with four hand screws you tighten yourself | Open |
 
 ## Next: the sky
 

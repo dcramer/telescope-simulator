@@ -37,7 +37,7 @@ export const EYEPIECES: Record<EyepieceId, { f: number; afov: number; mass: numb
 export const FINDERS: Record<FinderId, { name: string; mass: number; power: number; field: number; apparent: number; aperture: number }> = {
   redDot: { name: 'red dot finder', mass: 0.1, power: 1, field: 34, apparent: 60, aperture: 7 },
   bullseye: { name: 'bullseye finder', mass: 0.3, power: 1, field: 30, apparent: 62, aperture: 7 },
-  finder850: { name: '8x50 finder scope', mass: 0.6, power: 8, field: 6, apparent: 58, aperture: 50 },
+  finder850: { name: '8x50 finder scope', mass: 0.6, power: 8, field: 7, apparent: 56, aperture: 50 },
 };
 
 /** How far one notch of the scroll wheel moves the focuser, in millimetres. `n` is the focal ratio and `rate` is notches a second. */

@@ -57,7 +57,7 @@ export class Sky {
           if (b < 0.5 || wd.y < -0.01 || md > uMoon.w || aMag.y*uPpr > 14.0) { gl_Position = vec4(2.0,2.0,2.0,1.0); gl_PointSize = 0.0; return; }
           float id = dot(position, vec3(917.0,331.0,127.0));
           float tw = 1.0 + uTwinkle*(0.10+0.45*pow(1.0-s,3.0))*(sin(uTime*(7.0+5.0*h(id))+id)*0.6+sin(uTime*(13.0+9.0*h(id+3.0))+id*2.0)*0.4);
-          vI = uGain*min(pow(b,uGamma),uCap)*smoothstep(0.5,2.2,b)*tw; float R = aMag.y*uPpr; vI *= mix(1.0,0.14,smoothstep(1.0,4.0,R))*(1.0-smoothstep(6.0,14.0,R)); // a resolved disc keeps only its glow
+          vI = uGain*min(pow(b,uGamma),uCap)*smoothstep(0.5,2.2,b)*tw; if (uSpeck <= 0.0) vI = 4.5*(1.0-exp(-vI/4.5)); float R = aMag.y*uPpr; vI *= mix(1.0,0.14,smoothstep(1.0,4.0,R))*(1.0-smoothstep(6.0,14.0,R)); // a resolved disc keeps only its glow
           float lb0 = log(max(b,1.0)), lb = min(lb0, 5.2); vFr = h(id+7.0)*64.0+uTime*17.0; vBig = uSpeck > 0.0 ? uSpeck*64.0*clamp(0.16+0.105*log2(1.0+vI*4.0),0.16,1.0)+length(vec2(2.0)) : 0.0;
           vS = uPsf*(1.0+(0.10*lb+0.05*pow(clamp(lb0-2.6,0.0,6.0),1.45))*step(uDefocus,2.0)); vH = uHalo*lb;
           vec3 sat = pow(aCol, vec3(1.7)); vC = mix(vec3(dot(sat,vec3(0.33)))*1.3, sat, clamp(0.22+lb*0.19,0.0,1.0)); vC = mix(vC, vC*vec3(1.12,0.93,0.8), clamp((X-1.5)*0.12,0.0,1.0));
@@ -75,7 +75,6 @@ export class Sky {
           if (uUseDepth > 0.5 && texture2D(tDepth, gl_FragCoord.xy/uRes).r < 0.99999) discard;
           vec2 q = (gl_PointCoord-0.5); float size = 2.0*max(max(vS*3.0,uDefocus+2.0)+vH*2.6+vSpk*7.0,vBig)+1.0; q *= size; float r = length(q);
           float I = exp(-r*r/(2.0*vS*vS));
-          I += 0.03*exp(-pow((r-vS*3.3)/(0.5*vS+0.4),2.0))*step(2.0,vS);
           float k = 0.0; vec3 J = vec3(0.0); if (uSpeck > 0.0) { J = vec3(speck(q+uPrism*0.5,1.12),speck(q,1.0),speck(q-uPrism*0.5,0.86)); I = 0.0; }
           if (uDefocus > 0.6) {
             float area = 2.0*vS*vS/(2.0*vS*vS+uDefocus*uDefocus); float R = uDefocus+vS*0.7, w = 0.7+vS*0.5;
@@ -84,7 +83,7 @@ export class Sky {
             k = smoothstep(0.6,2.0,uDefocus/vS); I = mix(I, d*pow(area,0.72)*1.6, k);
           }
           { float cl = length(uCol); if (cl > 0.02) { vec2 cd = uCol/cl; float t = dot(q,cd), n = q.x*cd.y-q.y*cd.x, wd = vS+0.55*max(t,0.0); I += (1.0-k)*0.6*smoothstep(-vS,vS,t)*exp(-max(t,0.0)/(vS*(0.6+5.0*cl)))*exp(-n*n/(2.0*wd*wd)); } } // mirrors out of line: stars grow a tail
-          I += (1.0-k)*0.05*exp(-r/(vH*0.55+0.01))*step(0.01,vH)*(1.0-smoothstep(0.35,0.98,r/(size*0.5)));
+          I += (1.0-k)*0.012*exp(-r/(vH*0.45+0.01))*step(0.01,vH)*(1.0-smoothstep(0.35,0.98,r/(size*0.5)));
           if (uBaht > 0.5) {
             // three gratings, three spikes: the middle one slides sideways with focus error
             float L = vSpk*3.4+0.5, w = 0.9+vS*0.35; I = I*0.35;

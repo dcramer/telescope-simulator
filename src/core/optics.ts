@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FullScreen, pass, TONEMAP, type Pipeline } from './pipeline';
 import type { Sky, SkyView } from '../sky/sky';
 import { STAR_LAYER } from '../sky/sky';
+import { againstSky, faintest } from '../sky/light';
 import { TEXELS_PER_LD } from '../sky/speckle';
 
 export type Flip = 'none' | 'mirror' | 'invert';
@@ -78,17 +79,17 @@ export class OpticsRenderer {
     const blur = blurPx(o, this.ppr), ld = 0.55e-3 / o.aperture * this.ppr, speck = o.power > 15 && !o.bahtinov && fwhm > 1.5 ? ld / TEXELS_PER_LD : 0, view = 1.25 * k * moonDim * down;
     const bright = THREE.MathUtils.clamp(Math.pow(ep / 1.5, 0.55), 0.35, 1.25);
     return {
-      pxPerRad: this.ppr, limit: limitMag(o) - (1 - o.adapted) * 1.2 - daz * 3 - Math.max(0, 21.2 - sky.light.sqm) * 0.28 - (o.moonFilter ? 1.7 : 0) - (o.uhc ? 0.9 : 0) - (o.bahtinov ? 1.1 : 0), starGain: speck ? 0.085 : 0.105, gamma: speck ? 0.6 : 0.54, speck, cap: speck ? 900 : 60, prism: [this.prism.x, -this.prism.y], res: Math.hypot(116 / o.aperture, o.power > 15 ? o.seeing : 0.5, 60 / o.power) / 3600 * RAD,
-      psf: Math.max(0.8, fwhm * 0.40), halo: 1.1, mirrorX: o.mirrors ? o.mirrors.x * (o.flip === 'none' ? 1 : -1) : 0, mirrorY: o.mirrors ? -o.mirrors.y * (o.flip === 'invert' ? -1 : 1) : 0, defocus: o.bahtinov ? 0 : blur, bahtinov: o.bahtinov ? 1 : 0, focusShift: THREE.MathUtils.clamp(Math.sign(o.focusError) * blur * 4.5, -60, 60), obstruction: o.obstruction, spikes: o.spikes ? 1 : 0, jitter: speck ? 0 : Math.min(3, o.seeing * 0.22 / 3600 * RAD * this.ppr), twinkle: 0.35,
-      sky: 1.25 * k * uhcSky * moonDim * down, milky: 0.7 * view * uhcSky, deep: view * Math.max(1, (5 / ep) ** 0.5) * (1 + 0.35 * (o.dwell ?? 0)) * (0.35 + 0.65 * o.adapted), planet: 1.0 * bright, moon: 1.25 * Math.pow(bright, 0.3) * moonDim * uhcSky, uhc: o.uhc ? 1 : 0, colour: THREE.MathUtils.clamp((o.aperture - 100) / 250, 0.05, 1), dark: 1, depth: THREE.MathUtils.clamp(0.25 + (o.aperture - 80) / 500 + 0.4 * (o.dwell ?? 0) - (1 - o.adapted) * 0.4, 0, 1),
+      pxPerRad: this.ppr, limit: o.power === 1 ? sky.light.faintest + 0.25 - (1 - o.adapted) * 2.6 - daz * 3 : Math.min(limitMag(o), faintest(sky.light.sqm - 5 * Math.log10(Math.min(ep, 7) / 7)) + 5 * Math.log10(o.aperture / Math.max(7, 7 * ep / 7)) - 0.4) - (1 - o.adapted) * 1.2 - daz * 3 - (o.moonFilter ? 1.7 : 0) - (o.uhc ? 0.9 : 0) - (o.bahtinov ? 1.1 : 0), starGain: (speck ? 0.085 : o.power === 1 ? 0.072 : 0.105) * againstSky(sky.light.sqm - 5 * Math.log10(Math.min(ep, 7) / 7)), gamma: speck ? 0.6 : o.power === 1 ? 0.67 : 0.54, speck, cap: speck ? 900 : 60, prism: [this.prism.x, -this.prism.y], res: Math.hypot(116 / o.aperture, o.power > 15 ? o.seeing : 0.5, 60 / o.power) / 3600 * RAD,
+      psf: Math.max((o.power === 1 ? 0.6 : 0.68) * this.pipe.h / 1050, fwhm * 0.40), halo: 0.9 * this.pipe.h / 1050, mirrorX: o.mirrors ? o.mirrors.x * (o.flip === 'none' ? 1 : -1) : 0, mirrorY: o.mirrors ? -o.mirrors.y * (o.flip === 'invert' ? -1 : 1) : 0, defocus: o.bahtinov ? 0 : blur, bahtinov: o.bahtinov ? 1 : 0, focusShift: THREE.MathUtils.clamp(Math.sign(o.focusError) * blur * 4.5, -60, 60), obstruction: o.obstruction, spikes: o.spikes ? 1 : 0, jitter: speck ? 0 : Math.min(3, o.seeing * 0.22 / 3600 * RAD * this.ppr), twinkle: 0.35,
+      sky: (o.power === 1 ? 0.55 * againstSky(sky.light.sqm) ** 0.6 : 1.25 * k) * uhcSky * moonDim * down, milky: (o.power === 1 ? 1.1 * (0.25 + 0.75 * o.adapted) : 0.7 * view) * uhcSky, deep: view * Math.max(1, (5 / ep) ** 0.5) * (1 + 0.35 * (o.dwell ?? 0)) * (0.35 + 0.65 * o.adapted), planet: 1.0 * bright, moon: 1.25 * Math.pow(bright, 0.3) * moonDim * uhcSky, uhc: o.uhc ? 1 : 0, colour: THREE.MathUtils.clamp((o.aperture - 100) / 250, 0.05, 1), dark: 1, depth: THREE.MathUtils.clamp(0.25 + (o.aperture - 80) / 500 + 0.4 * (o.dwell ?? 0) - (1 - o.adapted) * 0.4, 0, 1),
     };
   }
 
   /** Points the internal camera. `eye` is the world position of the objective. */
   aim(o: Optic, eye: THREE.Vector3, dir: THREE.Vector3, up: THREE.Vector3) {
     const h = this.pipe.h;
-    this.radius = h * 0.6 * Math.pow(o.apparent / 82, 0.9) * this.lean;
-    this.ppr = this.radius / (o.field * RAD / 2);
+    // true magnification: 8x is drawn exactly 8 times the size your eye sees it (62 degrees from top to bottom)
+    this.ppr = o.power * h / 2 / Math.tan(31 * RAD) * this.lean; this.radius = o.power === 1 ? h * 9 : this.ppr * o.field * RAD / 2; // you see all round a finder that does not magnify
     this.cam.position.copy(eye); this.cam.up.copy(up); this.cam.lookAt(eye.clone().add(dir));
     this.cam.fov = 2 * Math.atan(h / 2 / this.ppr) / RAD; this.cam.aspect = this.pipe.w / h; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();
   }

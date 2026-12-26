@@ -4,7 +4,7 @@
 html, body { height: 100%; background: #000; overflow: hidden; color: var(--cream); font: 400 15px/1.5 "B612", system-ui, sans-serif; }
 [hidden] { display: none !important; }
 .view, .reticle { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
-.reticle { pointer-events: none; }
+.reticle { pointer-events: none; mix-blend-mode: screen; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; text-align: left; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

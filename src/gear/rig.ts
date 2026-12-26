@@ -97,7 +97,7 @@ export class Rig {
       case 'head': this.head = id as HeadId; this.screws.fill(0); if (this.equatorial) { this.a = -90 * DEG; this.d = 0; this.polarAz = (35 + Math.random() * 45) * (Math.random() < 0.5 ? -1 : 1) * DEG; this.polarAlt = (7 + Math.random() * 7) * (Math.random() < 0.5 ? -1 : 1) * DEG; } else { this.a = 0; this.d = 0; this.polarAz = this.polarAlt = 0; } this.boltAz = this.polarAz; break;
       case 'weight': { const [a, b] = this.nextWeight(); this.weightAt[id] = Math.min(b, this.weights.length ? a + 0.015 : b * 0.6); this.weights.push(id); this.slideWeights(0); break; }
       case 'scope': this.scope = id as ScopeId; this.slide = id === 'dob' ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.035 + Math.random() * 0.025); this.capOn = true; (this.models[id].extra as B.ScopeModel).cap.visible = true; this.focus = 5 * r() + 6; break;
-      case 'finder': this.finder = id as FinderId; { const e = id === 'finder850' ? 0.75 : 1.1, an = Math.random() * 6.28, was = this.finderAt[this.scope + id]; if (was) [this.finderX, this.finderY] = was; else { this.finderX = Math.cos(an) * e * DEG; this.finderY = Math.sin(an) * e * DEG; } } break;
+      case 'finder': this.finder = id as FinderId; { const e = !this.finderLoose ? 0 : id === 'finder850' ? 0.75 : 1.1, an = Math.random() * 6.28, was = this.finderAt[this.scope + id]; if (was) [this.finderX, this.finderY] = was; else { this.finderX = Math.cos(an) * e * DEG; this.finderY = Math.sin(an) * e * DEG; } } break;
       case 'diagonal': this.diagonal = true; break; case 'barlow': this.barlow = true; break; case 'eyepiece': this.eyepiece = id as EyepieceId; break;
       case 'filter': this.screw(id, this.eyepiece); break; case 'control': this.controller = true; g.position.copy(PAD_REST.p); g.quaternion.copy(PAD_REST.q); break; case 'mask': this.mask = true; break;
     }
@@ -130,6 +130,8 @@ export class Rig {
   collimation: Record<string, { x: number; y: number }> = {};
   get mirrors() { return (this.scope && this.collimation[this.scope]) || STRAIGHT; }
   /** Finders go back on nearly where they were, so each telescope only needs lining up once. */
+  /** Finders go on already lined up, except in the lesson that teaches it. A hard knock still moves them. */
+  finderLoose = false;
   private finderAt: Record<string, [number, number]> = {}; forgetFinders() { this.finderAt = {}; }
   setCap(on: boolean) { this.capOn = on; if (this.scope) (this.models[this.scope].extra as B.ScopeModel).cap.visible = on; }
 
@@ -156,7 +158,7 @@ export class Rig {
   get decTolerance() { return this.scope ? 0.02 + SCOPES[this.scope].mass * 0.006 : 0.05; }
   get balanced() { return !this.equatorial || (Math.abs(this.raTorque()) < this.raTolerance && Math.abs(this.decTorque()) < this.decTolerance); }
   /** 0 when balanced, 1 when the motors are struggling. */
-  get strain() { return this.equatorial && this.scope ? clamp(Math.max(Math.abs(this.raTorque()) / HEADS[this.head as HeadId].slip, Math.abs(this.decTorque()) / (SCOPES[this.scope].mass * 0.09)) - 0.12) : 0; }
+  get strain() { return this.equatorial && this.scope ? clamp(Math.max(Math.abs(this.raTorque()) / HEADS[this.head as HeadId].slip, Math.abs(this.decTorque()) / (SCOPES[this.scope].mass * 0.09)) - 0.25) : 0; }
   /** Too far out of balance for the clutch to hold in every position. */
   get slipping() { return this.equatorial && Math.abs(this.raTorque()) > HEADS[this.head as HeadId].slip; }
 

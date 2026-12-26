@@ -60,9 +60,9 @@ export class Sky {
           float tw = 1.0 + uTwinkle*(0.10+0.45*pow(1.0-s,3.0))*(sin(uTime*(7.0+5.0*h(id))+id)*0.6+sin(uTime*(13.0+9.0*h(id+3.0))+id*2.0)*0.4);
           vI = uGain*min(pow(b,uGamma),uCap)*smoothstep(0.5,2.2,b)*tw; if (uSpeck <= 0.0) vI = 4.5*(1.0-exp(-vI/4.5)); float R = aMag.y*uPpr; vI *= mix(1.0,0.14,smoothstep(1.0,4.0,R))*(1.0-smoothstep(6.0,14.0,R)); // a resolved disc keeps only its glow
           float lb0 = log(max(b,1.0)), lb = min(lb0, 5.2); vFr = h(id+7.0)*64.0+uTime*17.0; vBig = uSpeck > 0.0 ? uSpeck*64.0*clamp(0.16+0.105*log2(1.0+vI*4.0),0.16,1.0)+length(vec2(2.0)) : 0.0;
-          vS = uPsf*(1.0+(0.10*lb+0.05*pow(clamp(lb0-2.6,0.0,6.0),1.45))*step(uDefocus,2.0)); vH = uHalo*lb;
+          vS = uPsf*(1.0+(0.05*lb+0.016*pow(clamp(lb0-2.6,0.0,6.0),1.45))*step(uDefocus,2.0)); // brighter mostly means brighter, hardly wider vH = uHalo*lb;
           vec3 sat = pow(aCol, vec3(1.7)); vC = mix(vec3(dot(sat,vec3(0.33)))*1.3, sat, clamp(0.22+lb*0.19,0.0,1.0)); vC = mix(vC, vC*vec3(1.12,0.93,0.8), clamp((X-1.5)*0.12,0.0,1.0));
-          vSpk = uSpikes*clamp(lb-3.2,0.0,6.0); if (uBaht > 0.5) vSpk = clamp(lb-1.5,0.0,8.0)*2.2;
+          vSpk = uSpeck > 0.0 ? 0.0 : uSpikes*clamp(lb-3.2,0.0,6.0); if (uBaht > 0.5) vSpk = clamp(lb-1.5,0.0,8.0)*2.2*max(1.0,uRes.y/1050.0);
           gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*wd*1000.0,1.0);
           vec2 j = vec2(sin(uTime*5.1+id*0.02)+0.6*sin(uTime*11.7+1.0), cos(uTime*4.3+id*0.03)+0.6*sin(uTime*9.1));
           gl_Position.xy += j*uJitter/uRes*2.0*gl_Position.w;
@@ -74,7 +74,7 @@ export class Sky {
         float speck(vec2 q, float wide){ vec2 t = q/(uSpeck*128.0*wide)+0.5; vec2 e = abs(t-0.5); if (max(e.x,e.y) > 0.5) return 0.0; float f = fract(vFr); return mix(cell(t,vFr),cell(t,vFr+1.0),f); }
         void main(){
           if (uUseDepth > 0.5 && texture2D(tDepth, gl_FragCoord.xy/uRes).r < 0.99999) discard;
-          vec2 q = (gl_PointCoord-0.5); float size = 2.0*max(max(vS*3.0,uDefocus+2.0)+vH*2.6+vSpk*7.0,vBig)+1.0; q *= size; float r = length(q);
+          vec2 q = (gl_PointCoord-0.5); float size = min(2.0*max(max(vS*3.0,uDefocus+2.0)+vH*2.6+vSpk*7.0,vBig)+1.0, 1000.0); q *= size; float r = length(q);
           float I = exp(-r*r/(2.0*vS*vS));
           float k = 0.0; vec3 J = vec3(0.0); if (uSpeck > 0.0) { J = vec3(speck(q+uPrism*0.5,1.12),speck(q,1.0),speck(q-uPrism*0.5,0.86)); I = 0.0; }
           if (uDefocus > 0.6) {

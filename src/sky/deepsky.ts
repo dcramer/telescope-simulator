@@ -61,6 +61,8 @@ export class DeepSky {
               float disk = exp(-r*4.2)*0.42, core = 1.0/(1.0+pow(r/uP.y,2.0)*1.6) * exp(-r*2.5);
               float arms = 0.5+0.5*cos(2.0*th - 7.5*log(max(r,0.02)) + 0.6); arms = mix(1.0, 0.35+1.3*arms*(0.7+0.6*fbm3(vec3(vP*9.0,2.0))), uP.z*smoothstep(0.08,0.25,r));
               I = core*0.85 + disk*arms;
+              if (uHalf > 90.0) { // Andromeda, from measured brightness: a sharp, almost star-like centre inside a glow that fades for a long way
+                float x = length(vec2(a0,b0/mix(0.8,uP.x,smoothstep(0.02,0.22,r0))))/uP.y; I = exp(3.7-6.0*pow(max(x,0.004),0.25)) + 0.075*exp(-r*3.4)*arms; }
               float lane = smoothstep(0.0,1.0, exp(-pow((b0/uP.x-0.42*(1.0-0.3*r)-0.0)/0.13,2.0))*smoothstep(0.85,0.2,abs(a0)));
               if (uP.w > 0.9) { lane = exp(-pow((b0+0.045)/0.03,2.0))*smoothstep(0.95,0.5,abs(a0)); I = core*0.8+exp(-abs(b0)*24.0-abs(a0)*2.6)*0.7+disk*0.4; }
               I *= 1.0 - uP.w*0.75*lane;

@@ -72,15 +72,15 @@ export class OpticsRenderer {
   /** How much the Moon in the view turns your eye down: 0 none, 1 a full Moon. */
   private dazzled(o: Optic, sky: Sky, dir?: THREE.Vector3) { if (!dir || o.capped) return 0; const m = sky.moonDir(), sep = dir.angleTo(m) / RAD, r = o.field / 2; return m.y < 0.01 ? 0 : (1 - THREE.MathUtils.smoothstep(sep, r * 0.9, r + 0.5)) * (0.8 + 0.2 * sky.moonlight) * (o.moonFilter ? 0.7 : 1); }
   exposure(o: Optic, sky: Sky, dir?: THREE.Vector3): SkyView {
-    const daz = this.dazzled(o, sky, dir), down = 1 - 0.985 * daz;
+    /* the Moon only turns your eye down when a lens gathers its light. A dot or rings on plain glass change nothing. */ const daz = this.dazzled(o, sky, dir) * (o.power === 1 ? 0 : THREE.MathUtils.clamp((o.power - 4) / 26, 0.12, 1)), down = 1 - 0.985 * daz;
     const ep = o.aperture / o.power, k = Math.pow(Math.min(ep, 7) / 5, 1.35);
     const fwhm = Math.hypot(116 / o.aperture, o.power > 15 ? o.seeing : 0.5) / 3600 * RAD * this.ppr;
     const moonDim = o.moonFilter ? 0.22 : 1, uhcSky = o.uhc ? 0.3 : 1;
-    const blur = blurPx(o, this.ppr), ld = 0.55e-3 / o.aperture * this.ppr, speck = o.power > 15 && !o.bahtinov && fwhm > 1.5 ? ld / TEXELS_PER_LD : 0, view = 1.25 * k * moonDim * down;
+    const blur = blurPx(o, this.ppr), ld = 0.55e-3 / o.aperture * this.ppr, speck = o.power > 15 && !o.bahtinov && fwhm > 3 * this.pipe.h / 1050 ? ld / TEXELS_PER_LD : 0, view = 1.25 * k * moonDim * down;
     const bright = THREE.MathUtils.clamp(Math.pow(ep / 1.5, 0.55), 0.35, 1.25);
     return {
       pxPerRad: this.ppr, limit: o.power === 1 ? sky.light.faintest + 0.25 - (1 - o.adapted) * 2.6 - daz * 3 : Math.min(limitMag(o), faintest(sky.light.sqm - 5 * Math.log10(Math.min(ep, 7) / 7)) + 5 * Math.log10(o.aperture / Math.max(7, 7 * ep / 7)) - 0.4) - (1 - o.adapted) * 1.2 - daz * 3 - (o.moonFilter ? 1.7 : 0) - (o.uhc ? 0.9 : 0) - (o.bahtinov ? 1.1 : 0), starGain: (speck ? 0.085 : o.power === 1 ? 0.072 : 0.105) * againstSky(sky.light.sqm - 5 * Math.log10(Math.min(ep, 7) / 7)), gamma: speck ? 0.6 : o.power === 1 ? 0.67 : 0.54, speck, cap: speck ? 900 : 60, prism: [this.prism.x, -this.prism.y], res: Math.hypot(116 / o.aperture, o.power > 15 ? o.seeing : 0.5, 60 / o.power) / 3600 * RAD,
-      psf: Math.max((o.power === 1 ? 0.6 : 0.68) * this.pipe.h / 1050, fwhm * 0.40), halo: 0.9 * this.pipe.h / 1050, mirrorX: o.mirrors ? o.mirrors.x * (o.flip === 'none' ? 1 : -1) : 0, mirrorY: o.mirrors ? -o.mirrors.y * (o.flip === 'invert' ? -1 : 1) : 0, defocus: o.bahtinov ? 0 : blur, bahtinov: o.bahtinov ? 1 : 0, focusShift: THREE.MathUtils.clamp(Math.sign(o.focusError) * blur * 4.5, -60, 60), obstruction: o.obstruction, spikes: o.spikes ? 1 : 0, jitter: speck ? 0 : Math.min(3, o.seeing * 0.22 / 3600 * RAD * this.ppr), twinkle: 0.35,
+      psf: Math.max(0.55, (o.power === 1 ? 0.46 : 0.5) * this.pipe.h / 1050, fwhm * 0.40), halo: 0.9 * this.pipe.h / 1050, mirrorX: o.mirrors ? o.mirrors.x * (o.flip === 'none' ? 1 : -1) : 0, mirrorY: o.mirrors ? -o.mirrors.y * (o.flip === 'invert' ? -1 : 1) : 0, defocus: o.bahtinov ? 0 : blur, bahtinov: o.bahtinov ? 1 : 0, focusShift: THREE.MathUtils.clamp(Math.sign(o.focusError) * blur * 4.5, -60 * this.pipe.h / 1050, 60 * this.pipe.h / 1050), obstruction: o.obstruction, spikes: o.spikes ? this.pipe.h / 1050 : 0, jitter: speck ? 0 : Math.min(3 * this.pipe.h / 1050, o.seeing * 0.22 / 3600 * RAD * this.ppr), twinkle: 0.35,
       sky: (o.power === 1 ? 0.55 * againstSky(sky.light.sqm) ** 0.6 : 1.25 * k) * uhcSky * moonDim * down, milky: (o.power === 1 ? 1.1 * (0.25 + 0.75 * o.adapted) : 0.7 * view) * uhcSky, deep: view * Math.max(1, (5 / ep) ** 0.5) * (1 + 0.35 * (o.dwell ?? 0)) * (0.35 + 0.65 * o.adapted), planet: 1.0 * bright, moon: 1.25 * Math.pow(bright, 0.3) * moonDim * uhcSky, uhc: o.uhc ? 1 : 0, colour: THREE.MathUtils.clamp((o.aperture - 100) / 250, 0.05, 1), dark: 1, depth: THREE.MathUtils.clamp(0.25 + (o.aperture - 80) / 500 + 0.4 * (o.dwell ?? 0) - (1 - o.adapted) * 0.4, 0, 1),
     };
   }
@@ -106,10 +106,10 @@ export class OpticsRenderer {
     this.fs.draw(this.mBlur, this.b);
     this.cam.layers.set(STAR_LAYER); sky.depth(this.a.depthTexture); r.setRenderTarget(this.s); r.setClearColor(0, 1); r.clear();
     const bg = scene.background; scene.background = null; if (!o.capped) r.render(scene, this.cam); scene.background = bg; sky.depth(null);
-    const m = this.mSum.uniforms; m.tA.value = this.b.texture; m.tS.value = this.s.texture; m.uPx.value.set(1 / w, 1 / h); m.uWob.value = o.power > 15 ? Math.min(2.2, o.seeing * 0.16 / 3600 * RAD * this.ppr) : 0; m.uTime.value = time % 1000; m.uPrism.value.copy(this.prism);
+    const m = this.mSum.uniforms; m.tA.value = this.b.texture; m.tS.value = this.s.texture; m.uPx.value.set(1 / w, 1 / h); m.uWob.value = o.power > 15 ? Math.min(2.2 * h / 1050, o.seeing * 0.16 / 3600 * RAD * this.ppr) : 0; m.uTime.value = time % 1000; m.uPrism.value.copy(this.prism);
     this.fs.draw(this.mSum, this.sum);
     const u = this.mFinal.uniforms; u.tBloom.value = this.pipe.bloom(this.sum.texture); u.tA.value = this.sum.texture; u.uRes.value.set(w, h); u.uRad.value = this.radius; u.uTime.value = time; u.uCap.value = o.capped ? 1 : 0; u.uFade.value = this.fade; u.uDaz.value = this.pipe.dazzle;
-    { const b = sky.eph.bodies.get('Moon')!, m = sky.eph.toWorld(b.dir), q = m.clone().transformDirection(this.cam.matrixWorldInverse), near = -q.z > 0.99 && m.y > 0.02 && !o.capped; u.uMoonP.value.set(near ? q.x / -q.z * this.ppr : 0, near ? q.y / -q.z * this.ppr : 0, b.radius * this.ppr, near ? sky.moonlight * (o.moonFilter ? 0.25 : 1) : 0); }
+    { const b = sky.eph.bodies.get('Moon')!, m = sky.eph.toWorld(b.dir), q = m.clone().transformDirection(this.cam.matrixWorldInverse), near = -q.z > 0.99 && m.y > 0.02 && !o.capped; u.uMoonP.value.set(near ? q.x / -q.z * this.ppr : 0, near ? q.y / -q.z * this.ppr : 0, b.radius * this.ppr, near ? sky.moonlight * (o.moonFilter ? 0.25 : 1) * (o.power === 1 ? 0.12 : 1) * THREE.MathUtils.smoothstep(-q.z, 0.99, 0.9985) : 0); }
     // a camera already shows the sky right way round, so only the optics' own flips are applied
     u.uFlip.value.set(o.flip === 'none' ? 1 : -1, o.flip === 'invert' ? -1 : 1); u.uTint.value.set(o.uhc ? 0x9fffe8 : 0xffffff);
     this.fs.draw(this.mFinal, null);

@@ -9,7 +9,7 @@ type Tab = 'sky' | 'gear' | 'nights' | 'keys';
 const TABS: [Tab, string][] = [['sky', 'What to look at'], ['gear', 'Gear'], ['nights', 'Nights'], ['keys', 'Keys and settings']];
 const up1 = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
 const KEYS: [string, string][] = [['W A S D', 'walk, or move the view'], ['Shift', 'run, or move slowly while adjusting'], ['E', 'use the outlined thing, or step back'], ['X', 'take a part off'], ['Tab', 'open or close this guide'], ['Q', 'put down what you hold'], ['C', 'crouch or stand up'], ['V', 'look at your watch, which has a compass'], ['L', 'headlamp: red, white, off. Get it from the shed first'], ['F', 'flashlight on or off, while you hold it'], ['T', 'laser pointer on or off. It points at your target, or where you look if you have none. In real life, never point one near aircraft'], ['G', 'use the hand controller, once it is plugged into an equatorial mount'], ['R', 'screw a filter into an eyepiece, or take it off, while you hold them'], ['N', 'show or hide constellation lines'], ['Right mouse', 'zoom in, which makes small parts easier to pick']];
-const EYE_KEYS: [string, string][] = [['Scroll', 'focus. Scroll slowly for fine steps, quickly for big ones. Shift makes it finer still'], ['F', 'switch between finder and eyepiece'], ['R', 'hold it and press W A S D to line up the mirrors']];
+const EYE_KEYS: [string, string][] = [['Scroll', 'focus. Scroll slowly for fine steps, quickly for big ones. Shift makes it finer still. With the red dot or bullseye it sets how bright the red marks are'], ['F', 'switch between finder and eyepiece'], ['R', 'hold it and press W A S D to line up the mirrors']];
 
 /** The Field Guide. It holds everything a HUD would otherwise shout at you. */
 export class Notebook {

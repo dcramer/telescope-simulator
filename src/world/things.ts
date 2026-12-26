@@ -2,6 +2,7 @@ import { fridgeNotes } from './interiors';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { Kit, box, cyl, metricUV, rbox } from '../core/kit';
 import type { House, LightId, RoomId } from './house';
@@ -17,6 +18,14 @@ const D = Math.PI / 180, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDeco
 export const model = (file: string) => { let p = files.get(file); if (!p) { p = loader.loadAsync(import.meta.env.BASE_URL + 'models/' + file).then((g) => g.scene); files.set(file, p); } return p; };
 export const modelsReady = () => Promise.all(jobs);
 
+const GLASS = {
+  name: 'glass', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uShut: { value: 1 } },
+  vertexShader: /* glsl */ `uniform mat4 textureMatrix; attribute float aD; varying vec4 vM; varying vec3 vP; varying float vD;
+void main(){ vM = textureMatrix*vec4(position,1.0); vD = aD; vec4 w = modelMatrix*vec4(position,1.0); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: /* glsl */ `uniform sampler2D tDiffuse; uniform float uShut; varying vec4 vM; varying vec3 vP; varying float vD;
+void main(){ vec3 v = normalize(cameraPosition-vP); float f = 0.04+0.96*pow(1.0-abs(v.z),5.0); vec2 uv = vM.xy/vM.w;
+ vec3 c = texture2D(tDiffuse,uv).rgb*f+texture2D(tDiffuse,uv+vec2(0.0028,0.0016)).rgb*f*(1.0-f)*(1.0-f); gl_FragColor = vec4(c*mix(1.0,uShut,vD),0.0); }`,
+};
 /** Everything in the house that opens, turns, runs or can be sat on. */
 export class Things {
   animations: ((dt: number) => void)[] = [];
@@ -51,8 +60,8 @@ export class Things {
     this.list.push({ objs: [g], label: () => `pull the blind ${this.shut.kitchen ? 'up' : 'down'}`, reach: 2.4, use: () => { this.shut.kitchen = !this.shut.kitchen; this.onNoise('blind', new THREE.Vector3(x, y1, z)); } });
   }
   /** A real mirror. It draws the room again, so it only works from inside its own room and once a frame. */
-  mirror(room: RoomId, g: THREE.BufferGeometry, x: number, y: number, z: number, ry: number) {
-    if (typeof document === 'undefined') return; const r = new Reflector(g, { textureWidth: 576, textureHeight: 576, color: 0xe4eae8, multisample: 4 }), draw = r.onBeforeRender; r.position.set(x, y, z); r.rotation.y = ry; this.H.group.add(r); let frame = -1;
+  mirror(room: RoomId, g: THREE.BufferGeometry, x: number, y: number, z: number, ry: number, also: RoomId = room, shader?: object, size = 576) {
+    if (typeof document === 'undefined') return; const r = new Reflector(g, { textureWidth: size, textureHeight: size, color: 0xe4eae8, multisample: 4, ...(shader ? { shader } : {}) }), draw = r.onBeforeRender; r.position.set(x, y, z); r.rotation.y = ry; this.H.group.add(r); let frame = -1;
     // The mirror only sees a small part of the reflected frustum. Crop the
     // projection to its four corners before Three builds the reflection camera.
     g.computeBoundingBox();
@@ -60,7 +69,7 @@ export class Things {
     const camera = new THREE.PerspectiveCamera();
     r.onBeforeRender = (...a) => {
       const V = this.viewer, eye = a[2];
-      if (eye !== V.cam || V.frame === frame || V.room !== room) return;
+      if (eye !== V.cam || V.frame === frame || (V.room !== room && V.room !== also && !this.throughDoor(room, eye.position, r.position))) return;
       frame = V.frame;
       clip.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(r.matrixWorld);
       let l = 1, b = 1, right = -1, top = -1;
@@ -80,7 +89,20 @@ export class Things {
       a[2] = camera;
       V.show(true); draw.apply(r, a); V.show(false);
     };
+    return r;
   }
+  /** Can you see `at`, inside a back room, through that room's open door? */
+  private throughDoor(room: RoomId, eye: THREE.Vector3, at: THREE.Vector3) { const i = ['bed', 'bath', 'den'].indexOf(room); if (i < 0 || eye.z < -14 || this.inner[i] < 0.05) return false; const x = eye.x + (at.x - eye.x) * (-14 - eye.z) / (at.z - eye.z), [a, b] = [[-3.65, -2.75], [-1.15, -0.25], [1.55, 2.45]][i]; return x > a - 0.35 && x < b + 0.35; }
+  private panes: { r: Reflector; rooms: RoomId[] }[] = [];
+  /** What the window glass shows you from indoors: the lit room, its lamps and you, once off each face of the glass. */
+  glass(rooms: [RoomId, RoomId?], holes: { x: number; y: number; w: number; h: number; back?: number; door?: boolean }[], z: number, ry: number) {
+    const s = ry ? -1 : 1, g = mergeGeometries(holes.map((o) => { const p = new THREE.PlaneGeometry(o.w, o.h).translate(o.x * s, o.y, -(o.back ?? 0)); p.setAttribute('aD', new THREE.BufferAttribute(new Float32Array(4).fill(o.door ? 1 : 0), 1)); return p; }))!;
+    const r = this.mirror(rooms[0], g, 0, 0, z, ry, rooms[1] ?? rooms[0], GLASS, 1024); if (!r) return;
+    Object.assign(r.material as THREE.ShaderMaterial, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+    this.panes.push({ r, rooms: rooms.filter(Boolean) as RoomId[] });
+  }
+  /** `shut` is 1 while the back doors are closed. Their glass only lines up with the windows then. */
+  glassUpdate(shut: number) { for (const { r, rooms } of this.panes) { r.visible = rooms.includes(this.viewer.room as RoomId); (r.material as THREE.ShaderMaterial).uniforms.uShut.value = shut; } }
   viewer: { cam: THREE.Camera | null; frame: number; room: string | null; show: (seen: boolean) => void } = { cam: null, frame: 0, room: null, show: () => {} };
   computer(x: number, y: number, z: number) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.59, 0.34), this.screenMat); m.position.set(x, y, z); m.rotation.x = -0.05; this.H.group.add(m); this.screenAt.set(x, y, z); this.list.push({ objs: [m], label: () => `turn the computer ${this.screen ? 'off' : 'on'}`, use: () => { this.screen = !this.screen; this.screenT = 0; this.screenMat.color.set(this.screen ? 0xffffff : 0x050608); this.onNoise('key', m.position); } }); }
   /** The computer is running this game. */

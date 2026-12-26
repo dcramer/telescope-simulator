@@ -52,9 +52,9 @@ const GLOSS = /* glsl */ `
   gl_FragColor.a = 1.0-clamp(yG,0.0,0.95); }
 #endif
 `;
-/** Window glass: clear face on, a mirror at a glancing angle. */
+/** Window glass: clear face on, a mirror at a glancing angle. Indoors the room's reflection is drawn by `things.glass`, so nothing is added here. */
 const PANE = /* glsl */ `
-{ float yNV = abs(dot(geometryNormal, geometryViewDir)), yF = 0.08+0.92*pow(1.0-yNV,5.0); gl_FragColor = vec4(reflectedLight.directSpecular+reflectedLight.indirectSpecular, (1.0-yF)*0.96); }
+{ float yNV = abs(dot(geometryNormal, geometryViewDir)), yF = 0.08+0.92*pow(1.0-yNV,5.0); float yOut = step(-10.085, cameraPosition.z)+step(cameraPosition.z, -17.92); gl_FragColor = vec4(reflectedLight.indirectSpecular*yOut, (1.0-yF)*0.96); }
 `;
 type Shader = Parameters<THREE.Material['onBeforeCompile']>[0];
 export function traced(s: Shader, pane = false) {

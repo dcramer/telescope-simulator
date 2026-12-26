@@ -19,35 +19,41 @@ export interface Switch { light: LightId; pos: THREE.Vector3; normal: THREE.Vect
 export interface Seg { x0: number; z0: number; x1: number; z1: number }
 export const HOUSE = { x0: -8, x1: 6.4, z0: -18, z1: -10, floor: 0.36, ceil: 3.08 };
 const F = HOUSE.floor, C = HOUSE.ceil, T = 0.16, IX0 = HOUSE.x0 + T, IX1 = HOUSE.x1 - T, IZ0 = HOUSE.z0 + T, IZ1 = HOUSE.z1 - T, P0 = -14.06, P1 = -13.94, HEAD = 2.42;
+/** The back doors open outwards, onto the deck, to just short of the wall. */
+const OPEN = 1.5;
 const DOOR = { x0: -1.85, x1: -0.15, y1: 2.5 };
 type Hole = [number, number, number, number];
 const SOUTH: Hole[] = [[-6.25, -4.35, 1.125, 2.375], [DOOR.x0, DOOR.x1, F, DOOR.y1], [2.15, 3.65, 1.42, 2.4]];
 const NORTH: Hole[] = [[-5.2, -3.4, 1.2, 2.4], [-1.2, -0.2, 1.8, 2.4], [2.6, 4.4, 1.3, 2.4]];
 const INNER: Hole[] = [[-3.65, -2.75, F, HEAD], [-1.15, -0.25, F, HEAD], [1.55, 2.45, F, HEAD]];
 
+/** Lamp colours are what you see once your eyes have settled into lamplight, so a white wall still looks nearly white. */
 interface Room { lamps: [number, number, number][]; color: [number, number, number]; power: number; kind: number[]; near: RoomId[]; boxes: number[][] }
 // Partitions double as shadow casters, so lamplight only reaches the next room through its doorway.
 const PART = [[-8, F, P0, -3.65, C, P1], [-2.75, F, P0, -1.15, C, P1], [-0.25, F, P0, 1.55, C, P1], [2.45, F, P0, 6.4, C, P1], [-8, HEAD, P0, 6.4, C, P1]];
 const ROOMS: Record<RoomId, Room> = {
-  living: { lamps: [[-7.25, 1.98, -13.35], [0.15, 1.5, -13.66]], color: [1, 0.66, 0.36], power: 5.6, kind: [1, 1], near: ['kitchen'], boxes: [[1.14, F, P1, 1.26, C, -12.7], [-6.65, F, -13.9, -4.55, 0.78, -13.0], [-6.65, 0.7, -13.92, -4.55, 1.16, -13.7], [-6.2, 0.62, -12.5, -5.0, 0.76, -11.9], [-0.05, 1.0, -13.9, 0.95, 1.16, -13.5]] },
-  kitchen: { lamps: [[3.25, 2.24, -12.5], [4.15, 2.24, -12.5]], color: [1, 0.8, 0.58], power: 5.4, kind: [2, 2], near: ['living'], boxes: [[1.14, F, P1, 1.26, C, -12.7], [3.0, F, -12.84, 4.4, 1.25, -12.16], [1.78, F, -10.76, 6.2, 1.25, -10.16], [5.64, F, -12.9, 6.2, 1.25, -10.8], [5.52, F, -13.9, 6.2, 2.1, -13.02]] },
-  bed: { lamps: [[-7.5, 1.4, -14.9], [-7.5, 1.4, -17.1]], color: [1, 0.6, 0.32], power: 3.8, kind: [1, 1], near: ['living'], boxes: [...PART, [-7.7, F, -16.8, -5.66, 0.92, -15.2], [-2.75, F, -17.2, -2.3, 1.2, -15.8]] },
-  bath: { lamps: [[-1.95, 2.28, -15.85], [-1.95, 2.28, -15.35]], color: [1, 0.9, 0.78], power: 2.5, kind: [0, 0], near: ['living'], boxes: [...PART, [-2.12, F, -16.1, -1.62, 1.15, -15.1], [-2.1, F, -17.8, 0.7, 0.9, -17.06], [0.15, F, -16.1, 0.7, 0.8, -15.7]] },
-  den: { lamps: [[3.4, 2.84, -15.9], [2.86, 1.5, -17.42]], color: [1, 0.74, 0.48], power: 3.4, kind: [0, 2], near: ['kitchen'], boxes: [...PART, [2.7, 0.98, -17.8, 4.3, 1.1, -17.12], [5.0, F, -15.3, 5.8, 0.8, -14.5]] },
+  living: { lamps: [[-7.25, 1.98, -13.35], [0.15, 1.5, -13.66]], color: [1, 0.786, 0.553], power: 5.6, kind: [1, 1], near: ['kitchen'], boxes: [[1.14, F, P1, 1.26, C, -12.7], [-6.65, F, -13.9, -4.55, 0.78, -13.0], [-6.65, 0.7, -13.92, -4.55, 1.16, -13.7], [-6.2, 0.62, -12.5, -5.0, 0.76, -11.9], [-0.05, 1.0, -13.9, 0.95, 1.16, -13.5]] },
+  kitchen: { lamps: [[3.25, 2.24, -12.5], [4.15, 2.24, -12.5]], color: [1, 0.879, 0.729], power: 5.4, kind: [2, 2], near: ['living'], boxes: [[1.14, F, P1, 1.26, C, -12.7], [3.0, F, -12.84, 4.4, 1.25, -12.16], [1.78, F, -10.76, 6.2, 1.25, -10.16], [5.64, F, -12.9, 6.2, 1.25, -10.8], [5.52, F, -13.9, 6.2, 2.1, -13.02]] },
+  bed: { lamps: [[-7.5, 1.4, -14.9], [-7.5, 1.4, -17.1]], color: [1, 0.744, 0.516], power: 3.8, kind: [1, 1], near: ['living'], boxes: [...PART, [-7.7, F, -16.8, -5.66, 0.92, -15.2], [-2.75, F, -17.2, -2.3, 1.2, -15.8]] },
+  bath: { lamps: [[-1.95, 2.28, -15.85], [-1.95, 2.28, -15.35]], color: [1, 0.941, 0.866], power: 2.5, kind: [0, 0], near: ['living'], boxes: [...PART, [-2.12, F, -16.1, -1.62, 1.15, -15.1], [-2.1, F, -17.8, 0.7, 0.9, -17.06], [0.15, F, -16.1, 0.7, 0.8, -15.7]] },
+  den: { lamps: [[3.4, 2.84, -15.9], [2.86, 1.5, -17.42]], color: [1, 0.84, 0.653], power: 3.4, kind: [0, 2], near: ['kitchen'], boxes: [...PART, [2.7, 0.98, -17.8, 4.3, 1.1, -17.12], [5.0, F, -15.3, 5.8, 0.8, -14.5]] },
 };
 const NBOX = 9;
 
-const HEADER = `varying vec3 vRoomP; uniform vec3 uLP[4]; uniform vec3 uLC[4]; uniform float uLK[4]; uniform vec3 uB0[${NBOX}]; uniform vec3 uB1[${NBOX}]; uniform vec3 uNight;
+const HEADER = `varying vec3 vRoomP; uniform vec3 uLP[4]; uniform vec3 uLC[4]; uniform float uLK[4]; uniform vec3 uB0[${NBOX}]; uniform vec3 uB1[${NBOX}]; uniform vec3 uNight; uniform float uShut; uniform vec4 uSide; uniform vec3 uFront;
 float lampVis(vec3 p, vec3 l){ vec3 d=l-p; float L=length(d), s=1.0; vec3 m=1.0/(d+vec3(1e-5)); for(int i=0;i<${NBOX};i++){ vec3 a=(uB0[i]-p)*m, b=(uB1[i]-p)*m, lo=min(a,b), hi=max(a,b); float n=max(max(lo.x,lo.y),max(lo.z,0.0)), f=min(min(hi.x,hi.y),min(hi.z,1.0)); s*=1.0-smoothstep(0.004,0.11,(f-n)*L); } return s; }
 `;
 const LAMPS = `{ vec3 wn=inverseTransformDirection(normal,viewMatrix), wv=normalize(cameraPosition-vRoomP), base=diffuseColor.rgb*(1.0-metalnessFactor), sc=mix(vec3(0.04),diffuseColor.rgb,metalnessFactor), lit=vec3(0.0), sp=vec3(0.0), bounce=uNight*(0.75+0.25*wn.y);
  float ra=max(roughnessFactor*roughnessFactor,0.02), r2=ra*ra;
- for(int i=0;i<4;i++){ if(uLC[i].r<0.002) continue; vec3 l=uLP[i]-vRoomP; float d2=dot(l,l); l/=sqrt(d2); float nl=dot(wn,l), vis=1.0; float up=-l.y, K=uLK[i], thru=1.0;
+ for(int i=0;i<4;i++){ vec3 lc=uLC[i]; float lw=i<2?1.0:0.25;
+  // the hall side of an inner door is lit by the hall while the door is shut, and by both rooms as it opens
+  if(uShut>0.0&&dot(vRoomP,uSide.xyz)+uSide.w>0.0){ lc=i<2?lc*(1.0-uShut):mix(lc,uFront,uShut); if(i>1) lw=mix(lw,1.0,uShut); }
+  if(lc.r<0.002) continue; vec3 l=uLP[i]-vRoomP; float d2=dot(l,l); l/=sqrt(d2); float nl=dot(wn,l), vis=1.0; float up=-l.y, K=uLK[i], thru=1.0;
   // a shade glows softly through its sides and throws hard pools up and down; a pendant only throws light down
   if(K>1.5) thru=mix(0.05,1.0,smoothstep(-0.02,0.10,l.y)); else if(K>0.5) thru=l.y>0.0?mix(0.30,1.15,smoothstep(0.44,0.60,l.y)):mix(0.30,1.5,smoothstep(0.62,0.76,up));
   // light that has bounced around the room: strongest near the lamp, weaker in far corners
-  bounce+=uLC[i]*(i<2?1.0:0.25)*0.085*(0.22+1.0/(1.0+d2*0.16))*(0.85-0.25*wn.y);
-  if(nl>0.0){ vis=lampVis(vRoomP+wn*0.012,uLP[i]); vec3 e=uLC[i]*nl*vis*thru/(0.55+d2); lit+=e; vec3 h=normalize(l+wv); float nh=max(dot(wn,h),0.0), q=nh*nh*(r2-1.0)+1.0, fr=pow(1.0-max(dot(h,wv),0.0),5.0); sp+=e*(sc+(1.0-sc)*fr)*min(r2/(q*q)*0.3,14.0); } }
+  bounce+=lc*lw*0.085*(0.22+1.0/(1.0+d2*0.16))*(0.85-0.25*wn.y);
+  if(nl>0.0){ vis=lampVis(vRoomP+wn*0.012,uLP[i]); vec3 e=lc*nl*vis*thru/(0.55+d2); lit+=e; vec3 h=normalize(l+wv); float nh=max(dot(wn,h),0.0), q=nh*nh*(r2-1.0)+1.0, fr=pow(1.0-max(dot(h,wv),0.0),5.0); sp+=e*(sc+(1.0-sc)*fr)*min(r2/(q*q)*0.3,14.0); } }
  reflectedLight.directDiffuse+=base*(lit+bounce); reflectedLight.directSpecular+=sp+bounce*sc*(1.2-ra); }`;
 
 export class House {
@@ -62,15 +68,16 @@ export class House {
   constructor() {
     for (const id of Object.keys(ROOMS) as RoomId[]) {
       const R = ROOMS[id], ps = [...R.lamps, ...R.near.flatMap((n) => ROOMS[n].lamps)].slice(0, 4), v = (n: number, f: (i: number) => number[]) => Array.from({ length: n }, (_, i) => new THREE.Vector3(...f(i)));
-      this.uni[id] = { uLP: { value: v(4, (i) => ps[i] ?? [0, 0, 0]) }, uLC: { value: v(4, () => [0, 0, 0]) }, uB0: { value: v(NBOX, (i) => R.boxes[i]?.slice(0, 3) ?? [0, -99, 0]) }, uB1: { value: v(NBOX, (i) => R.boxes[i]?.slice(3) ?? [0, -99, 0]) }, uLK: { value: [0, 1, 2, 3].map((i) => [...R.kind, ...R.near.flatMap((n) => ROOMS[n].kind)][i] ?? 0) }, uNight: { value: new THREE.Color(0.016, 0.022, 0.036) } };
+      this.uni[id] = { uLP: { value: v(4, (i) => ps[i] ?? [0, 0, 0]) }, uLC: { value: v(4, () => [0, 0, 0]) }, uB0: { value: v(NBOX, (i) => R.boxes[i]?.slice(0, 3) ?? [0, -99, 0]) }, uB1: { value: v(NBOX, (i) => R.boxes[i]?.slice(3) ?? [0, -99, 0]) }, uLK: { value: [0, 1, 2, 3].map((i) => [...R.kind, ...R.near.flatMap((n) => ROOMS[n].kind)][i] ?? 0) }, uNight: { value: new THREE.Color(0.016, 0.022, 0.036) }, uShut: { value: 0 }, uSide: { value: new THREE.Vector4() }, uFront: { value: new THREE.Vector3() } };
       this.glow[id] = new THREE.MeshBasicMaterial();
     }
   }
   /** A material that is lit by its own room's lamps, by whatever comes through the doorway, and by your headlamp. */
-  private lit(room: RoomId, key: string, o: THREE.MeshStandardMaterialParameters) {
+  private doorUni: Record<string, THREE.IUniform>[] = [];
+  private lit(room: RoomId, key: string, o: THREE.MeshStandardMaterialParameters, uni: Record<string, THREE.IUniform> = this.uni[room]) {
     const id = room + key; let m = this.cache.get(id); if (m) return m; m = new THREE.MeshStandardMaterial(o); this.cache.set(id, m);
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, this.uni[room]); s.vertexShader = 'varying vec3 vRoomP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRoomP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+      Object.assign(s.uniforms, uni); s.vertexShader = 'varying vec3 vRoomP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRoomP=(modelMatrix*vec4(transformed,1.0)).xyz;');
       const begin = THREE.ShaderChunk.lights_fragment_begin.replace(/NUM_POINT_LIGHTS > 0/g, '0 > 1').replace(/NUM_DIR_LIGHTS > 0/g, '0 > 1').replace(/NUM_HEMI_LIGHTS > 0/g, '0 > 1');
       s.fragmentShader = HEADER + s.fragmentShader.replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LAMPS);
     };
@@ -82,6 +89,8 @@ export class House {
     if (k === 'navy') return this.lit(room, 'cab', { color: 0x2c4256, roughness: 0.42, normalMap: this.surf.powder.normalMap, normalScale: new THREE.Vector2(0.25, 0.25) }); if (k) return this.m(room, k);
     return this.lit(room, m.uuid, { map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, aoMap: m.aoMap, color: m.color, roughness: m.roughness, metalness: m.metalness, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, ...(m.name === 'brushed_steel' ? { normalMap: this.surf.brushed.normalMap, normalScale: new THREE.Vector2(0.2, 0.2) } : {}) });
   }
+  /** The lamp that lights you most in this room, and its colour. */
+  lampNear(room: RoomId, at: THREE.Vector3) { const R = ROOMS[room]; let p = R.lamps[0], best = 1e9; for (const l of R.lamps) { const d = Math.hypot(l[0] - at.x, l[1] - at.y, l[2] - at.z); if (d < best) { best = d; p = l; } } return { p, d: best, color: R.color, power: R.power }; }
   things = new Things(this);
   private readonly furniture = { living: new THREE.Group(), kitchen: new THREE.Group(), bed: new THREE.Group(), bath: new THREE.Group(), den: new THREE.Group() };
   furnishings(r: RoomId) { return this.furniture[r]; }
@@ -157,7 +166,7 @@ export class House {
     INNER.forEach(([a, b], i) => { const r = (['bed', 'bath', 'den'] as RoomId[])[i], f: RoomId = i === 2 ? 'kitchen' : 'living';
       for (const [rm, z] of [[f, P1 + 0.012], [r, P0 - 0.012]] as [RoomId, number][]) { for (const x of [a - 0.035, b + 0.035]) k.add(this.m(rm, 'white'), rbox(0.08, HEAD - F + 0.07, 0.03, 0.004), x, (HEAD + F) / 2 + 0.03, z); k.add(this.m(rm, 'white'), rbox(b - a + 0.15, 0.08, 0.03, 0.004), (a + b) / 2, HEAD + 0.035, z); }
       for (const [x, w] of [[a + 0.006, 0.012], [b - 0.006, 0.012]]) k.add(this.m(f, 'white'), box(w, HEAD - F, 0.12), x, (HEAD + F) / 2, -14); k.add(this.m(f, 'white'), box(b - a, 0.012, 0.12), (a + b) / 2, HEAD - 0.006, -14);
-      const D = new Kit(); this.panelDoor(D, r, 0.86, HEAD - F - 0.02, -1); const g = D.build(false); g.position.set(b - 0.02, F, P0 - 0.01); this.group.add(g); this.things.door(g, i, r); });
+      const D = new Kit(), own = this.doorUni[i] = { ...this.uni[r], uShut: { value: 0 }, uSide: { value: new THREE.Vector4(0, 0, 1, 14.07) }, uFront: { value: new THREE.Vector3() } }; this.panelDoor(D, r, 0.86, HEAD - F - 0.02, -1, 'white', own); const g = D.build(false); g.position.set(b - 0.02, F, P0 - 0.01); this.group.add(g); this.things.door(g, i, r); });
     // a front door you will not need tonight
     k.at(IX0 + 0.03, F, -12.55, [0, Math.PI / 2, 0], () => { const D = new Kit(); this.panelDoor(D, 'living', 0.92, 2.06, 1, 'walnut'); const g = D.build(false); g.position.set(IX0 + 0.03, F, -12.55); g.rotation.y = Math.PI / 2; this.group.add(g); this.things.front(g); for (const x of [-0.05, 0.97]) k.add(this.m('living', 'white'), rbox(0.09, 2.14, 0.05), x, 1.07, 0); k.add(this.m('living', 'white'), rbox(1.12, 0.09, 0.05), 0.46, 2.13, 0); });
   }
@@ -167,7 +176,7 @@ export class House {
         x ? at + s * width / 2 : (a + b) / 2, y, x ? (a + b) / 2 : at + s * width / 2);
     }
     k.add(this.m(r, 'white'), x ? box(0.016, 0.11, L) : box(L, 0.11, 0.016), x ? at + s * 0.008 : (a + b) / 2, F + 0.055, x ? (a + b) / 2 : at + s * 0.008); }
-  private panelDoor(k: Kit, r: RoomId, w: number, h: number, dir: number, mat: 'white' | 'walnut' = 'white') { const m = this.m(r, mat); k.add(m, rbox(w, h, 0.036, 0.003), dir * w / 2, h / 2 + 0.005, 0); for (const [y, q] of [[0.52, 0.72], [1.46, 0.92]]) for (const u of [0.28, 0.72]) for (const z of [-0.018, 0.018]) k.add(m, rbox(w * 0.32, q, 0.012, 0.005), dir * w * u, y, z); for (const z of [-1, 1]) { k.add(this.m(r, 'brass'), cyl(0.026, 0.026, 0.012, 20), dir * (w - 0.07), 0.98, z * 0.024, [Math.PI / 2, 0, 0]); k.add(this.m(r, 'brass'), cyl(0.012, 0.012, 0.024, 12), dir * (w - 0.07), 0.98, z * 0.034, [Math.PI / 2, 0, 0]); k.add(this.m(r, 'brass'), new THREE.SphereGeometry(0.027, 18, 12), dir * (w - 0.07), 0.98, z * 0.062); } }
+  private panelDoor(k: Kit, r: RoomId, w: number, h: number, dir: number, mat: 'white' | 'walnut' = 'white', uni?: Record<string, THREE.IUniform>) { const [, color, roughness, metalness] = this.PAL.white, m = uni ? this.lit(r, 'door', { color, roughness, metalness }, uni) : this.m(r, mat); k.add(m, rbox(w, h, 0.036, 0.003), dir * w / 2, h / 2 + 0.005, 0); for (const [y, q] of [[0.52, 0.72], [1.46, 0.92]]) for (const u of [0.28, 0.72]) for (const z of [-0.018, 0.018]) k.add(m, rbox(w * 0.32, q, 0.012, 0.005), dir * w * u, y, z); for (const z of [-1, 1]) { k.add(this.m(r, 'brass'), cyl(0.026, 0.026, 0.012, 20), dir * (w - 0.07), 0.98, z * 0.024, [Math.PI / 2, 0, 0]); k.add(this.m(r, 'brass'), cyl(0.012, 0.012, 0.024, 12), dir * (w - 0.07), 0.98, z * 0.034, [Math.PI / 2, 0, 0]); k.add(this.m(r, 'brass'), new THREE.SphereGeometry(0.027, 18, 12), dir * (w - 0.07), 0.98, z * 0.062); } }
 
   private solid(x: number, z: number, w: number, d: number) { this.colliders.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y1: F + 0.86 }); }
   private frame(k: Kit, r: RoomId, map: THREE.Texture, w: number, h: number, x: number, y: number, z: number, ry: number) { k.at(x, y, z, [0, ry, 0], () => { k.add(this.m(r, 'black'), rbox(w + 0.09, h + 0.09, 0.025, 0.004), 0, 0, 0.013); k.add(this.m(r, 'white'), box(w + 0.05, h + 0.05, 0.002), 0, 0, 0.026); k.add(this.lit(r, 'art' + map.uuid, { map, roughness: 0.35 }), new THREE.PlaneGeometry(w, h), 0, 0, 0.0285); }); }
@@ -245,7 +254,7 @@ export class House {
     const M = (n: Parameters<House['m']>[1]) => this.m('bath', n); this.solid(-0.7, -17.44, 2.86, 0.76);
     for (const f of [1, -1]) { const g = new THREE.PlaneGeometry(0.75, 1.75, 60, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, f * 0.035 * Math.sin(p.getX(i) * 60)); g.computeVertexNormals(); k.add(M('quilt'), metricUV(g, 0.3), 0.33, F + 1.16, -17.0, [0, f > 0 ? 0 : Math.PI, 0]); } k.add(M('steel'), cyl(0.011, 0.011, 2.86, 12), -0.7, F + 2.05, -17.0, [0, 0, Math.PI / 2]);
     this.solid(0.42, -15.9, 0.6, 0.45); this.solid(-1.88, -15.6, 0.54, 1.06); this.things.seat(0.2, -15.9, F + 0.42, Math.PI / 2, 'sit down', new THREE.Vector3(0.28, F + 0.38, -15.9), 0.22); this.things.prop('bath', 'rubber_duck_toy', 0.42, F + 0.58, -17.13, -2.2, 0.42, 1, (o) => this.things.duck(o));
-    k.add(M('mirror'), box(0.01, 0.72, 0.82), -2.134, F + 1.43, -15.6); this.things.mirror('bath', new THREE.PlaneGeometry(0.82, 0.72), -2.1275, F + 1.43, -15.6, Math.PI / 2); for (const s of [-1, 1]) { k.add(M('steel'), box(0.02, 0.76, 0.02), -2.122, F + 1.43, -15.6 + s * 0.42); k.add(M('steel'), box(0.02, 0.02, 0.86), -2.122, F + 1.43 + s * 0.37, -15.6); } k.add(M('steel'), rbox(0.05, 0.05, 0.7), -2.11, 2.3, -15.6); for (const s of [-1, 0, 1]) k.add(this.glow.bath, new THREE.SphereGeometry(0.052, 18, 12), -2.03, 2.28, -15.6 + s * 0.24);
+    k.add(M('mirror'), box(0.01, 0.72, 0.82), -2.134, F + 1.43, -15.6); this.things.mirror('bath', new THREE.PlaneGeometry(0.82, 0.72), -2.1275, F + 1.43, -15.6, Math.PI / 2, 'bath', undefined, 1280); for (const s of [-1, 1]) { k.add(M('steel'), box(0.02, 0.76, 0.02), -2.122, F + 1.43, -15.6 + s * 0.42); k.add(M('steel'), box(0.02, 0.02, 0.86), -2.122, F + 1.43 + s * 0.37, -15.6); } k.add(M('steel'), rbox(0.05, 0.05, 0.7), -2.11, 2.3, -15.6); for (const s of [-1, 0, 1]) k.add(this.glow.bath, new THREE.SphereGeometry(0.052, 18, 12), -2.03, 2.28, -15.6 + s * 0.24);
     this.rug(k, 'bath', -0.7, -16.55, 0.95, 0.55, '#dcd8cc', '#b7bdb6', '#cfcabd');
   }
   private den(k: Kit, base: string) {
@@ -276,12 +285,15 @@ export class House {
     const w = (DOOR.x1 - DOOR.x0) / 2 - 0.012, h = DOOR.y1 - F - 0.03, glass = pane(), wm = new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: 0.5 }), dk = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.4, metalness: 0.5 });
     for (const s of [-1, 1]) { const g = new THREE.Group(), k = new Kit(), q = -s; for (const [M, z] of [[wm, 0.0115], [this.m('living', 'white'), -0.0115]] as [THREE.Material, number][]) { for (const x of [0.05, w - 0.05]) k.add(M, rbox(0.1, h, 0.023, 0.003), q * x, h / 2, z); k.add(M, rbox(w, 0.22, 0.023, 0.003), q * w / 2, 0.11, z); k.add(M, rbox(w, 0.1, 0.023, 0.003), q * w / 2, h - 0.05, z); for (const y of [0.85, 1.48]) k.add(M, box(w - 0.18, 0.024, 0.016), q * w / 2, y, z * 0.7); k.add(M, box(0.024, h - 0.3, 0.016), q * w / 2, h / 2 + 0.05, z * 0.7); } k.add(glass, new THREE.PlaneGeometry(w - 0.18, h - 0.32), q * w / 2, h / 2 + 0.06, 0); for (const z of [-1, 1]) { k.add(dk, rbox(0.035, 0.2, 0.01), q * (w - 0.05), 1.0, z * 0.028); k.add(dk, rbox(0.12, 0.016, 0.016, 0.005), q * (w - 0.09), 1.03, z * 0.06); k.add(dk, cyl(0.008, 0.008, 0.04, 10), q * (w - 0.045), 1.03, z * 0.045, [Math.PI / 2, 0, 0]); }
       g.add(k.build()); g.position.set(s < 0 ? DOOR.x0 + 0.004 : DOOR.x1 - 0.004, F + 0.015, -10.09); this.group.add(g); this.leaves.push(g); this.doorObjs.push(g); }
+    const win = ([a, b, y0, y1]: Hole) => ({ x: (a + b) / 2, y: (y0 + y1) / 2, w: b - a, h: y1 - y0 }), leaf = (x: number) => ({ x, y: F + 0.075 + h / 2, w: w - 0.18, h: h - 0.32, door: true });
+    this.things.glass(['living', 'kitchen'], [{ ...win(SOUTH[0]), back: 0.01 }, { ...win(SOUTH[2]), back: 0.01 }, leaf(DOOR.x0 + 0.004 + w / 2), leaf(DOOR.x1 - 0.004 - w / 2)], -10.094, Math.PI);
+    (['bed', 'bath', 'den'] as RoomId[]).forEach((id, i) => this.things.glass([id], [win(NORTH[i])], HOUSE.z0 + 0.084, 0));
   }
   get doorMoving() { return Math.abs((this.doorOpen ? 1 : 0) - this.swing) > 0.01; }
   toggleDoor() { this.doorOpen = !this.doorOpen; if (this.doorOpen) this.doorBox.x0 = this.doorBox.x1 = 999; }
   /** Door leaves as solid lines on the floor. The back doors move as they swing; the inner ones stand open. */
   doorLines: Seg[] = [{ x0: DOOR.x0, z0: -10.09, x1: 0, z1: 0 }, { x0: DOOR.x1, z0: -10.09, x1: 0, z1: 0 }, ...INNER.map(([, b]) => ({ x0: b - 0.02, z0: P0 - 0.01, x1: 0, z1: 0 }))];
-  private solidDoors() { const w = (DOOR.x1 - DOOR.x0) / 2, a = this.swing * 1.62; for (const i of [0, 1]) { const d = this.doorLines[i]; d.x1 = d.x0 + (i ? -1 : 1) * w * Math.cos(a); d.z1 = d.z0 - w * Math.sin(a); } if (!this.doorOpen && this.swing < 0.05) { this.doorBox.x0 = DOOR.x0; this.doorBox.x1 = DOOR.x1; } }
+  private solidDoors() { const w = (DOOR.x1 - DOOR.x0) / 2, a = this.swing * OPEN; for (const i of [0, 1]) { const d = this.doorLines[i]; d.x1 = d.x0 + (i ? -1 : 1) * w * Math.cos(a); d.z1 = d.z0 + w * Math.sin(a); } if (!this.doorOpen && this.swing < 0.05) { this.doorBox.x0 = DOOR.x0; this.doorBox.x1 = DOOR.x1; } }
   private plates() {
     const white = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.4 }), y = F + 1.12, add = (light: LightId, room: RoomId | null, x: number, z: number, nz: number) => {
       const g = new THREE.Group(), m = room ? this.m(room, 'white') : white, plate = new THREE.Mesh(rbox(0.078, 0.122, 0.008, 0.003), m), rocker = new THREE.Mesh(rbox(0.034, 0.066, 0.012, 0.002), m); rocker.position.z = 0.006; g.add(plate, rocker); if (room) { const l = new THREE.Mesh(new THREE.CircleGeometry(0.0022, 10), this.standby); l.position.set(0, -0.045, 0.0046); g.add(l); } g.position.set(x, y, z + nz * 0.004); g.rotation.y = nz > 0 ? 0 : Math.PI; this.group.add(g); this.switches.push({ light, pos: g.position.clone(), normal: new THREE.Vector3(0, 0, nz), group: g, rocker }); };
@@ -326,10 +338,11 @@ export class House {
     this.furniture.bath.visible = !rear || rear === 'bath';
     this.furniture.den.visible = !rear || rear === 'den';
     this.furniture.bed.visible = !rear || rear === 'bed';
-    this.swing += ((this.doorOpen ? 1 : 0) - this.swing) * (1 - Math.exp(-dt * 6)); this.leaves.forEach((g, i) => { g.rotation.y = (i ? -1 : 1) * this.swing * 1.62; }); this.solidDoors();
+    this.swing += ((this.doorOpen ? 1 : 0) - this.swing) * (1 - Math.exp(-dt * 6)); this.leaves.forEach((g, i) => { g.rotation.y = (i ? 1 : -1) * this.swing * OPEN; }); this.solidDoors(); this.things.glassUpdate(this.swing < 0.004 ? 1 : 0);
     this.things.update(dt, level); this.things.inner.forEach((t, i) => { const a = 1.72 * t, l = this.doorLines[i + 2]; l.x1 = l.x0 - 0.86 * Math.cos(a); l.z1 = l.z0 - 0.86 * Math.sin(a); });
     const ajar = (a: RoomId, b: RoomId) => { const i = ['bed', 'bath', 'den'].findIndex((r) => r === a || r === b); return i < 0 ? 1 : this.things.inner[i]; };
     for (const id of Object.keys(ROOMS) as RoomId[]) { const R = ROOMS[id], c = this.uni[id].uLC.value as THREE.Vector3[], src = [id, id, ...R.near.flatMap((n) => [n, n])] as RoomId[]; for (let i = 0; i < 4; i++) { const s = src[i]; if (!s) continue; const S = ROOMS[s], l = (level[s] ?? 0) * S.power * (s === id ? 1 : ajar(s, id)); c[i].set(S.color[0] * l, S.color[1] * l, S.color[2] * l); } const l = 0.006 + (level[id] ?? 0); this.glow[id].color.setRGB(3.6 * l * R.color[0], 3.6 * l * R.color[1], 3.6 * l * R.color[2]); }
+    this.doorUni.forEach((u, i) => { const f: RoomId = i === 2 ? 'kitchen' : 'living', R = ROOMS[f], l = (level[f] ?? 0) * R.power, t = this.things.inner[i], a = 1.72 * t; u.uShut.value = 1 - t; { const d = this.doorLines[i + 2], n = [-Math.sin(a), Math.cos(a)]; (u.uSide.value as THREE.Vector4).set(n[0], 0, n[1], -(d.x0 * n[0] + d.z0 * n[1]) - 0.001); } (u.uFront.value as THREE.Vector3).set(R.color[0] * l, R.color[1] * l, R.color[2] * l); });
     { const f = this.things.fridge * (1 - (level.kitchen ?? 0)), K = this.uni.kitchen, P = K.uLP.value as THREE.Vector3[], c = K.uLC.value as THREE.Vector3[], L = ROOMS.kitchen; if (f > 0.02) { P[0].set(5.35, 1.75, -13.5); c[0].set(0.95, 0.97, 1).multiplyScalar(1.5 * f); (K.uLK.value as number[])[0] = 0; } else { P[0].set(...L.lamps[0]); (K.uLK.value as number[])[0] = L.kind[0]; } }
     for (const s of this.switches) s.rocker.rotation.x = (level[s.light] ?? 0) > 0.5 ? -0.13 : 0.13;
   }

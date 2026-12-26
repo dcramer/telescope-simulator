@@ -168,7 +168,11 @@ export class Pipeline {
   outline: THREE.Object3D[] = [];
   /** Your arms and what you carry. They cover the outline, because they are nearer. */
   front: THREE.Object3D[] = []; private frontMat = new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.DoubleSide, depthTest: false }); private mask = new THREE.WebGLRenderTarget(4, 4, { samples: 4 }); private maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }); private glow = 0;
+  private seeU = { tSee: { value: null as THREE.Texture | null }, uSee: { value: new THREE.Vector4() } };
   private drawMask(scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
+    // only the part you can really see gets a line: compare with how far away the finished picture is
+    if (!this.maskMat.userData.see) { this.maskMat.userData.see = true; this.maskMat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, this.seeU); sh.fragmentShader = 'uniform sampler2D tSee; uniform vec4 uSee; float eyeZ(float z){ return uSee.x*uSee.y/(uSee.y-z*(uSee.y-uSee.x)); }\n' + sh.fragmentShader.replace('void main() {', 'void main() { { float a = eyeZ(gl_FragCoord.z), b = eyeZ(texture2D(tSee, gl_FragCoord.xy/uSee.zw).r); if (a > b*1.006+0.006) discard; }'); }; }
+    this.seeU.tSee.value = this.main.depthTexture; this.seeU.uSee.value.set(cam.near, cam.far, this.mask.width, this.mask.height);
     const layers = cam.layers.mask, bg = scene.background; for (const o of this.outline) o.traverse((c) => c.layers.enable(OUTLINE_LAYER));
     cam.layers.set(OUTLINE_LAYER); scene.overrideMaterial = this.maskMat; scene.background = null; const auto = this.r.shadowMap.autoUpdate; this.r.shadowMap.autoUpdate = false; this.r.setRenderTarget(this.mask); this.r.setClearColor(0, 1); this.r.clear(); if (this.outline.length) this.r.render(scene, cam);
     for (const o of this.front) o.traverse((c) => c.layers.enable(FRONT_LAYER)); cam.layers.set(FRONT_LAYER); scene.overrideMaterial = this.frontMat; if (this.outline.length) this.r.render(scene, cam); for (const o of this.front) o.traverse((c) => c.layers.disable(FRONT_LAYER));

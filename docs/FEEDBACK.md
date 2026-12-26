@@ -104,8 +104,21 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 98 | Could not finish polar aligning; the bolts only moved left and up | Done. The bolts now turn both ways from wherever the mount was set down. Brushing the tripod or tightening a screw no longer undoes the alignment, and the polar scope shows more sky. Checked by holding keys on the heavy mount with the 14-inch, from three rough starts |
 | 99 | The saddle plate on the mounts ran the wrong way | Done. It runs along the tube on both mounts |
 | 100 | Gear is not mechanically right, such as the altitude knob in thin air | In progress. All gear is being remodelled in Blender from real equipment |
-| 101 | Highlighting is buggy and things are hard to target | Open |
-| 102 | Walls and many things do not stop you or what you carry | Open |
+| 101 | Highlighting is buggy and things are hard to target | In progress. Targets are now scored by how close they are to where you look, nothing counts through walls, and outlines hide behind solid things. Only partly played through |
+| 102 | Walls and many things do not stop you or what you carry | In progress. Five large items were carried into the house wall, the shed wall and through the back door, and stopped at the walls. Things in the yard and house have not been scanned for missing colliders |
+| 103 | The back door cannot be closed, and should open outwards | In progress. It opens onto the deck. It closed from inside with real keys. From outside only the right leaf offered to close, and closing it from there is not tested |
+| 104 | A big glaring ball in the window | Done. It was a lamp's highlight. The glass now shows a true, faint reflection of the lit room and you |
+| 105 | The mirror looks bad and does not always reflect | In progress. Sharper, your face is lit by the real lamp, and it should also work through the open bathroom door, which is not checked |
+| 106 | Is the Moon the right size? | Open. It is drawn at its true angle, 0.52 degrees, but not yet measured on screen |
+| 107 | Arms twist. Walk up to a thing and face it before using it | In progress. The walking is in. The hands are being animated in Blender |
+| 108 | Time should move faster, perhaps 10 seconds a minute | Done. 6 times real speed while you work or watch through a tracking mount, 12 on foot, real speed when you guide by hand |
+| 109 | Andromeda centred in the finder but nothing in the eyepiece | Done. Finders went on about 1 degree off on purpose. They now go on lined up, except in the lesson that teaches it. W A S D in the finder also moved diagonally on equatorial mounts. Andromeda now has a bright centre |
+| 110 | Scroll to change the brightness of the red dot and bullseye | Done, though only the brightness levels were checked, not the wheel itself |
+| 111 | The bullseye view goes dark near the shed and trees | Done. It dimmed when the Moon was within its 30 degree field. Plain glass no longer dims |
+| 112 | Hands too far apart. Hold things in the bottom third of the screen | Open. Part of the hand work |
+| 113 | The closed den door is lit by the wrong room | Done. Each side is lit by the room it faces |
+| 114 | Both compasses are off north (found in review) | In progress. The handheld one is fixed but not measured. The watch is still 47 degrees off while you turn the mount |
+| 115 | Rebuild on Dasengine as an example game there, carrying over as much as possible | Decided on 25 December 2026. This version stays as the reference |
 | 302 | Relax the hands while walking, grip each part and keep the sleeves and watch clear | In progress | Checked walking, carrying, fitting, balance, controls and mirrors. Long reaches still stretch the arms. |
 | 303 | Give all five rooms more depth and signs of life | Done | Trim, textiles, prints, furniture and small details in all five rooms |
 | 304 | At least fifteen more things to play with and secrets to find indoors | Done | 18 objects with sound and motion, tested with lights on, off and red |

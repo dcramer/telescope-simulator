@@ -55,7 +55,7 @@ export const HOW: Record<string, string[]> = {
   scope: ['Fit it to its mount, then tighten it.', 'Take the dust cap off the front.', 'Give it time outside. The view steadies as the telescope cools.'],
   refractor: ['Fit it to the alt-az head.', 'Add the star diagonal, then an eyepiece.', 'Take the dust cap off the front.', 'Start with the 32 mm eyepiece. It shows the most sky.'],
   newtonian: ['Put two weights on the equatorial mount first.', 'Fit the telescope and balance it.', 'The eyepiece goes in the side of the tube. No star diagonal is needed.', 'Take the dust cap off the front.', 'Check that the mirrors are lined up. A blurred star should have its dark hole in the middle.'],
-  mak: ['Fit it to the alt-az head.', 'Add the star diagonal, then an eyepiece.', 'Take the dust cap off the front.', 'It magnifies a lot and shows a small patch of sky, so line up the finder first.'],
+  mak: ['Fit it to the alt-az head.', 'Add the star diagonal, then an eyepiece.', 'Take the dust cap off the front.', 'It magnifies a lot and shows a small patch of sky, so always start with the finder.'],
   dob: ['Lift it into the Dobsonian base.', 'Put a finder and an eyepiece on. No star diagonal is needed.', 'Take the dust cap off the front.', 'Push the tube to aim it.'],
   finder: ['Clip it to the top of the tube.', 'Centre something bright in the main eyepiece first.', 'Then centre the same thing in the finder with its screws. Now both point at the same place.'],
   diagonal: ['Push it into the back of the telescope and tighten the screw.', 'The eyepiece goes into the top of it.', 'It flips the view left to right.'],
@@ -67,7 +67,7 @@ export const HOW: Record<string, string[]> = {
   controller: ['Polar align the mount first.', 'Plug the lead into the mount.', 'Pick a bright star. The mount turns to it, but it will be a little off.', 'Centre the star in the eyepiece and confirm. After that you can pick anything on the list.'],
   headlamp: ['It has a red light and a white light.', 'Use red outside. White light ruins your night vision for many minutes.'],
   flashlight: ['It only shines red, so it is safe to use in the dark.'],
-  compass: ['Hold it flat and turn until the needle lines up with N.', 'It gets you close to north. The polar scope does the rest.'],
+  compass: ['Hold it flat. The star on the dial shows true north, and N shows where the magnet points.', 'It gets you close to north. The polar scope does the rest.'],
 };
 export const howTo = (p: PartSpec) => HOW[p.id] ?? HOW[p.kind] ?? [];
 HOW.heavyEq = [...HOW.eq];

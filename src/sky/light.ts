@@ -31,10 +31,17 @@ const air = (sinAlt: number) => 1 / Math.sqrt(1 - 0.96 * (1 - Math.max(0, sinAlt
 /** Sky glow from the Moon in one direction (Krisciunas and Schaefer 1991). `sep` in degrees. */
 export const moonGlow = (I: number, X: number, sep: number, sinAlt: number) => { const c = Math.cos(sep * DEG), f = 10 ** 5.36 * (1.06 + c * c) + 10 ** (6.15 - Math.max(8, sep) / 40); return f * I * 10 ** (-0.4 * K * X) * (1 - 10 ** (-0.4 * K * air(sinAlt))); };
 
+/** Light left in the sky overhead after sunset, in nanolamberts. Measured from sunset to full night (Patat, Ugolnikov and Postylyakov 2006, green light). */
+export function dusk(sunAlt: number) {
+  const s = -sunAlt, nl = (m: number) => 34.08 * Math.exp(20.7233 - 0.92104 * m), fit = (x: number) => 11.84 + 1.518 * x - 0.057 * x * x;
+  if (s <= 0) return nl(7.3) * 10 ** (0.12 * Math.min(-s, 12)); if (s < 5) return nl(7.3 + 0.908 * s); if (s < 13) return nl(fit(s - 5)) - 65 * clamp((s - 5) / 8);
+  return s < 19 ? (nl(fit(8)) - 65) * Math.exp(-0.95 * (s - 13)) * clamp(19 - s) : 0;
+}
+
 /** @param sunAlt degrees @param moonAlt degrees @param phase lit fraction of the Moon, 0..1 @param lamps 0..1 stray light in the yard @param sunlit less than 1 while the Moon is eclipsed */
 export function nightLight(sunAlt: number, moonAlt: number, phase: number, lamps = 0, sunlit = 1): NightLight {
   const natural = 65, town = 62, a = Math.acos(clamp(phase * 2 - 1, -1, 1)) / DEG, sinM = Math.sin(moonAlt * DEG), up = clamp((moonAlt + 0.6) / 2.5), moonI = 10 ** (-0.4 * (3.84 + 0.026 * a + 4e-9 * a ** 4)) * up * sunlit, moonX = air(sinM), moon = up ? moonGlow(moonI, moonX, 90 - moonAlt, 1) : 0;
-  const twilight = sunAlt > -18.5 ? 10 ** (0.02 + 0.5 * (Math.min(sunAlt, 0) + 18) + (sunAlt > 0 ? 0.12 * sunAlt : 0)) - 0.6 : 0, total = natural + town + moon + Math.max(0, twilight) + lamps * 420, sqm = toSqm(total);
+  const twilight = dusk(sunAlt), total = natural + town + moon + Math.max(0, twilight) + lamps * 420, sqm = toSqm(total);
   return { natural, town, moon, twilight: Math.max(0, twilight), total, sqm, faintest: faintest(sqm), moonlight: moonI / 10 ** (-0.4 * 3.84) * 10 ** (-0.4 * K * (moonX - 1)) * Math.max(0, sinM) ** 0.4, moonI, moonX };
 }
 /** Your eyes, or a camera, even out most of the difference between dusk and midnight. Turns nanolamberts into a picture value. */

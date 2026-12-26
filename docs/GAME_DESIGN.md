@@ -45,7 +45,7 @@ swap between them on the same target and compare.
 
 **Eyepieces:** 40 mm (68°), 32 mm Plössl (50°), 20 mm (68°), 13 mm (82°), 9 mm (60°), 6 mm (82°), and a 2x Barlow.
 The 40 mm has a 2-inch barrel, so it does not fit the Burrow 127 or the Barlow.
-**Finders:** red dot, bullseye (rings of 0.5°, 2° and 4°), and an 8x50 finder scope.
+**Finders:** red dot, bullseye (rings of 0.5°, 2° and 4°), and an 8x50 finder scope. Scroll to make the red marks brighter or dimmer.
 **Filters:** Moon filter and nebula filter. They screw into the bottom of an eyepiece while you hold both, and stay on when you swap it.
 **Focus aid:** a Bahtinov mask for every tube.
 
@@ -106,7 +106,7 @@ These objects give no lesson credit and add no light.
 | Rough alignment | Turn the mount until the watch compass shows true north, then tilt it until the scale matches the latitude in the shed notes. The prompts never give the number | Polaris is not in the polar scope at all |
 | Polar align | Put Polaris on its mark in the mount's own polar scope, using the fine bolts | Targets drift |
 | Hand controller | Plug it in, centre one bright star, then choose from a list and the mount goes there | You find things by hand |
-| Align finder | Match finder and eyepiece on one object | You aim well and see nothing |
+| Align finder | Match finder and eyepiece on one object. Only the small-tripod lesson asks for this: everywhere else finders go on lined up, and only a slam or a fall moves them | You aim well and see nothing |
 
 The alt-az skips the weights, balance and polar steps. The Dobsonian is a base, a tube, a finder and an eyepiece.
 

@@ -1,3 +1,5 @@
+import { GUIDE } from './guide';
+import { SYSTEMS, type Multiple } from './pairs';
 import messier from '../data/messier.json';
 import type { BodyId } from './ephem';
 
@@ -46,19 +48,19 @@ export const TARGETS: Target[] = [
   m('M51', 'The Whirlpool Galaxy', 'galaxy', 11, '60x to 120x', 'Two small fuzzy patches, almost touching. In the 14-inch, look for the spiral shape.'),
   m('M81', "Bode's Galaxy and the Cigar", 'galaxy', 40, '40x to 80x', 'Two galaxies that fit in one low-power view. M81 is a soft oval and M82 is a thin streak.'),
   m('M104', 'The Sombrero Galaxy', 'galaxy', 9, '80x to 150x', 'A thin streak of light with a dark line of dust along it.'),
+  ...GUIDE,
 ];
 
 export const KIND_LABEL: Record<Kind, string> = { moon: 'Moon', planet: 'Planet', double: 'Double star', open: 'Open cluster', globular: 'Globular cluster', nebula: 'Nebula', planetary: 'Planetary nebula', galaxy: 'Galaxy', star: 'Star' };
 
 /** [ra, dec, [east", north", mag, colour index][]] replaces catalogue stars that the survey blends together. */
-export const MULTIPLES: [number, number, [number, number, number, number][]][] = [
+export const MULTIPLES: Multiple[] = [
   [292.6803, 27.9597, [[0, 0, 3.05, 1.25], [28.1, 20.4, 5.1, -0.18]]],
   [200.9814, 54.9254, [[0, 0, 2.2, 0.06], [6.5, -12.8, 3.9, 0.12]]],
   [30.9748, 42.3297, [[0, 0, 2.2, 1.5], [8.6, 4.4, 4.9, -0.1]]],
   [281.0848, 39.6701, [[0, 0, 5.0, 0.16], [-0.6, 2.25, 6.1, 0.18]]],
   [281.0951, 39.6129, [[0, 0, 5.2, 0.17], [2.3, 0.6, 5.4, 0.2]]],
-  [83.8186, -5.3897, [[0, 0, 5.1, -0.05], [-9.5, 8.6, 6.7, 0], [-4.8, 16.1, 8.0, 0.1], [11.7, 6.5, 6.7, 0]]],
-  [113.65, 31.8883, [[0, 0, 1.9, 0.03], [4.3, 3.5, 3.0, 0.04]]],
+  ...Object.values(SYSTEMS),
 ];
 
 export interface Smudge { id: string; kind: number; ra: number; dec: number; half: number; pa: number; p: [number, number, number, number]; /** brightest part, in magnitudes per square arcsecond */ sb: number; tint?: [number, number, number]; line?: number }

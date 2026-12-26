@@ -1,3 +1,4 @@
+import { movePairs, catalogueMask } from './pairs';
 import * as THREE from 'three';
 import { DEG } from '../core/noise';
 import { eyeGain, nightLight, type NightLight } from './light';
@@ -128,12 +129,10 @@ export class Sky {
     const [buf, names, cons] = await Promise.all([
       fetch(base + 'stars.bin').then((r) => r.arrayBuffer()), fetch(base + 'names.json').then((r) => r.json()), fetch(base + 'constellations.json').then((r) => r.json()), this.tiles.load(base)]);
     const { pos, mag, col } = unpack(new Uint32Array(buf)), n = mag.length / 2;
-    for (const [ra, dec] of MULTIPLES) {
-      const d = vec(ra, dec), lim = Math.cos(50 / 3600 * DEG);
-      for (let i = 0; i < n; i++) if (pos[i * 3] * d.x + pos[i * 3 + 1] * d.y + pos[i * 3 + 2] * d.z > lim) mag[i * 2] = 40;
-    }
+    const star = new THREE.Vector3();
+    for (let i = 0; i < n; i++) if (this.replaced(star.fromArray(pos, i * 3))) mag[i * 2] = 40;
     this.cat = [pos, mag]; this.group.add(this.points(pos, mag, col));
-    this.group.add(this.extras());
+    const extra = this.extras(); movePairs(extra, MULTIPLES, () => this.eph.ms); this.group.add(extra);
     this.faint = this.points(new Float32Array(CAP * 3), new Float32Array(CAP * 2), new Float32Array(CAP * 3)); this.faint.geometry.setDrawRange(0, 0);
     this.planetPts = this.points(new Float32Array(36), new Float32Array(24).fill(40), new Float32Array(36).fill(1));
     this.group.add(this.faint, this.planetPts);
@@ -184,7 +183,8 @@ export class Sky {
     for (const [ra, dec, l] of MULTIPLES) for (const [e, n, m, ci] of l) put(ra, dec, e * as, n * as, m, ci);
     return this.points(new Float32Array(P), new Float32Array(M), new Float32Array(C));
   }
-  private tiles = new StarTiles((d) => MULTIPLES.some(([ra, dec]) => vec(ra, dec).dot(d) > Math.cos(50 / 3600 * DEG)));
+  private replaced = catalogueMask(MULTIPLES);
+  private tiles = new StarTiles(this.replaced);
   /** Stars too faint for the naked eye, near where you point: real ones from the sky tiles, and below their limit made-up ones, as thick as the real ones there. */
   private updateFaint(dir: THREE.Vector3, radius: number, limit: number) {
     const reach = radius * 1.35 + 0.6, fresh = this.tiles.want(dir, reach, limit), key = `${radius.toFixed(2)}|${limit.toFixed(1)}`;
@@ -224,6 +224,7 @@ export class Sky {
     s.uSpikes.value = v.spikes; s.uJitter.value = v.jitter; s.uBaht.value = v.bahtinov; s.uShift.value = v.focusShift; s.uTwinkle.value = v.twinkle; s.uRes.value.set(w, h); this.streak.material.uniforms.uPx.value.set(1 / w, 1 / h);
     const d = this.domeMat.uniforms; d.uSky.value = v.sky; d.uMilky.value = v.milky; d.uGain.value = eyeGain(this.light.total) * v.dark;
     this.deep.gain.value = v.deep * d.uGain.value * 65; s.uSpeck.value = v.speck ?? 0; s.uCap.value = v.cap ?? 60; s.uPrism.value.set(...(v.prism ?? [0, 0])); this.deep.uhc.value = v.uhc; this.deep.colour.value = v.colour; this.deep.depth.value = v.depth ?? 0.2; this.bodies.gain.value = v.planet; this.bodies.moonGain.value = v.moon; this.bodies.show(v.pxPerRad, this.eph, v.res ?? 4e-4);
+    this.deep.limit = v.limit;
     if (dir) this.updateFaint(dir, fieldDeg, v.limit); else this.faint.geometry.setDrawRange(0, 0), this.faintKey = '';
   }
   depth(t: THREE.Texture | null) { this.starMat.uniforms.tDepth.value = t; this.starMat.uniforms.uUseDepth.value = t ? 1 : 0; }

@@ -100,6 +100,34 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 94 | Whatever you point at must be the same in every view, and zooming in must be true | In progress. Every view is drawn at its exact magnification. Measured: 1x, 8x, 51x and 226x, target centred |
 | 95 | Polar alignment does not work by hand | Open |
 | 96 | The mount locks to the tripod with four hand screws you tighten yourself | Open |
+| 59 | Clean up the on-screen text and hints | In progress | Mockups first, in a separate thread. Then choose one |
+| 60 | Things in the house you can use for no good reason: doors, taps and so on | In progress | |
+| 61 | Easter eggs in a few places | In progress | |
+| 62 | Kitchen blinds you can close, so a light can stay on | In progress | |
+| 63 | The sink looks bad, and many things still look too low in detail | In progress | |
+| 64 | The hands look wrong | In progress | |
+| 65 | Sit in the chairs | In progress | Outside and in every room |
+| 66 | Tilting the mount must be separate from pointing it north, and the prompts must not give the answer | In progress | R turns, Z tilts. The latitude is only in the shed notes |
+| 67 | Polar aligning has three parts: turn it roughly north by the watch, set the altitude, then turn the side bolts while looking in the polar scope | In progress | |
+| 68 | You should aim exactly where a weight goes on the bar. The second cannot pass the first. It needs real animation, and the hands look bad holding it | In progress | |
+| 69 | A small clock over the shed door that counts down to the next part of the night | In progress | |
+| 70 | Every action should walk you to the right place first, such as behind the telescope to aim it | In progress | |
+| 71 | The Little Dipper is hard to see | In progress | |
+| 72 | The simulation is still too janky to finish a polar alignment | In progress | Do one start to finish with real keys, then fix what gets in the way |
+| 73 | L should do nothing when you are not wearing the headlamp, with no message | In progress | |
+| 74 | A RED LIGHTS ONLY poster | In progress | |
+| 75 | Nothing on screen should over-explain. You find the hints around you. Only the Field Guide explains | In progress | |
+| 76 | String lights and other lamps should affect your eyes like the headlamp does | In progress | |
+| 77 | Polaris does not stand out in the polar scope, and should not be labelled there | In progress | Bright stars must look much brighter than faint ones |
+| 78 | You cannot tell when the mount is polar aligned, and a mount that is not level could not be aligned | In progress | |
+| 79 | Every piece of gear should have a short note on how to use it, kept with the item so new gear brings its own | In progress | A Gear page in the Field Guide |
+| 80 | After leaving the hand controller and moving the telescope, there was no way to send it to a star again | In progress | |
+| 81 | You need a real body, not loose arms | In progress | Shoulders, elbows, torso, legs and a shadow |
+| 82 | Stars at high power do not look like stars | In progress | They should be dazzling, shimmer and break up as the air moves |
+| 83 | Far more depth and visual fidelity in everything | In progress | Scanned materials and models instead of flat, coded surfaces, then a lighting pass |
+| 84 | The sky must look as realistic as possible. It is the most important part of the game | Open | Comes before the furniture and the house: by eye, in the finder, and in every eyepiece |
+| 85 | Real star charts, loaded piece by piece as you point the telescope | Open | Built ahead from public surveys into the game's own files. The game never calls another service. Anything very large becomes a download button, and is kept by the browser |
+| 86 | Relax the hands while walking, grip each part and keep the sleeves and watch clear | In progress | Checked walking, carrying, fitting, balance, controls and mirrors. Long reaches still stretch the arms. |
 
 ## Next: the sky
 

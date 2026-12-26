@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DEG } from '../core/noise';
+import { DEG, rng } from '../core/noise';
 import { traced } from '../world/traced';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
@@ -42,26 +42,70 @@ class Figure {
 
   /** Where the recorded movement has this hand, in the frame that hand poses are written in. */
   hang(side: 1 | -1) { const n = side < 0 ? 'LHand' : 'RHand'; return { p: this.where(n), q: this.facing(n).multiply(HAND1) }; }
-  /** Tightens the left cuff under the watch strap, so the sleeve does not cover the dial. */
+  /** Pull the jacket in under both cuffs in bind space. Keep the palms and fingers intact. */
   tuck() {
-    for (const m of this.meshes) { if (m.name.startsWith('head')) continue; const s = m as THREE.SkinnedMesh, at = (n: string) => V().setFromMatrixPosition(s.skeleton.boneInverses[s.skeleton.bones.indexOf(this.bones[n] as THREE.Bone)].clone().invert()), h = at('LHand'), ax = at('LForearm').sub(h).normalize(), back = s.bindMatrix.clone().invert(), p = s.geometry.attributes.position, v = V();
-      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(s.bindMatrix).sub(h); const t = v.dot(ax); if (t < -0.03 || t > 0.1) continue; const c = ax.clone().multiplyScalar(t), o = v.clone().sub(c), r = o.length(), lim = t < 0.026 ? 0.031 + (0.026 - t) * 0.1 : 0.031 + (t - 0.026) * 0.3; if (r > 0.06 || r <= lim) continue; v.copy(c).addScaledVector(o, (lim + (r - lim) * 0.06) / r).add(h).applyMatrix4(back); p.setXYZ(i, v.x, v.y, v.z); }
-      p.needsUpdate = true; }
+    for (const m of this.meshes) {
+      if (m.name.startsWith('head')) continue;
+      const s = m as THREE.SkinnedMesh, p = s.geometry.attributes.position, v = V(), back = s.bindMatrix.clone().invert();
+      const at = (n: string) => V().setFromMatrixPosition(s.skeleton.boneInverses[s.skeleton.bones.indexOf(this.bones[n])].clone().invert());
+      const skin = new THREE.BufferAttribute(new Float32Array(p.count), 1);
+      for (const side of ['L', 'R']) {
+        const tip = s.skeleton.bones.indexOf(this.bones[side + 'ForeTwist1']);
+        const h = at(side + 'Hand'), ax = at(side + 'Forearm').sub(h).normalize();
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i).applyMatrix4(s.bindMatrix).sub(h);
+          const t = v.dot(ax);
+          if (t > 0.23 || t < -0.22) continue;
+          const c = ax.clone().multiplyScalar(t), o = v.clone().sub(c), r = o.length();
+          if (r > 0.11) continue;
+          if (t > 0.067) {
+            // Taper the sleeve from the elbow into the knitted band without erasing the folds.
+            const weight = ease((t - 0.067) / 0.035) * (1 - ease((t - 0.15) / 0.08));
+            o.multiplyScalar(1 - weight * 0.13);
+            v.copy(c).add(o).add(h).applyMatrix4(back);
+            p.setXYZ(i, v.x, v.y, v.z);
+            continue;
+          }
+          // The hand and jacket occupy separate UV islands in the Rocketbox atlas.
+          if (t < -0.04 || s.geometry.attributes.uv.getY(i) > 0.83) { skin.setX(i, 1); continue; }
+          if (t < 0.055) {
+            s.geometry.attributes.skinIndex.setXYZW(i, tip, 0, 0, 0);
+            s.geometry.attributes.skinWeight.setXYZW(i, 1, 0, 0, 0);
+          }
+          const limit = 0.028 + Math.max(0, t - 0.038) * 0.41;
+          if (r <= limit || t < -0.039) continue;
+          const shrink = 1 - ease((t - 0.055) / 0.012);
+          v.copy(c).addScaledVector(ax, Math.max(0, -0.01 - t)).addScaledVector(o, 1 - shrink * (1 - limit / r)).add(h).applyMatrix4(back);
+          p.setXYZ(i, v.x, v.y, v.z);
+        }
+      }
+      s.geometry.setAttribute('skinArea', skin);
+    }
   }
   /** Puts an arm where its hand should be. Returns how far the hand is out of reach. */
   arm(r: Reach, yaw: number) {
-    const S = r.side < 0 ? 'L' : 'R', now = this.hang(r.side), k = r.task, P = now.p.clone().lerp(r.hand, k), Q1 = now.q.clone().slerp(r.quat, k); let a = this.where(S + 'UpperArm'); const e0 = this.where(S + 'Forearm'), mid = e0.clone().sub(a.clone().lerp(now.p, 0.5)), pole = V(r.side * 0.42, -1, 0.42).lerp(V(r.side, -0.35, -0.75), r.out).applyAxisAngle(Y, yaw);
+    const S = r.side < 0 ? 'L' : 'R', now = this.hang(r.side), k = r.task, P = now.p.clone().lerp(r.hand, k), Q1 = now.q.clone().slerp(r.quat, k); let a = this.where(S + 'UpperArm'); const e0 = this.where(S + 'Forearm'), mid = e0.clone().sub(a.clone().lerp(now.p, 0.5)), pole = V(r.side * 0.42, -1, 0.42).lerp(V(r.side, -0.1 + 0.42 * ease((r.out - 0.7) / 0.3), -0.75), r.out).applyAxisAngle(Y, yaw);
     if (k > 0.001) { // the shoulder goes with the arm a little
-      const u = now.p.clone().sub(a).normalize(), w = P.clone().sub(a).normalize(), lift = Q().slerp(Q().setFromUnitVectors(u, w), 0.16 * k); this.set(S + 'Clavicle', lift.multiply(this.facing(S + 'Clavicle'))); this.bones[S + 'Clavicle'].updateMatrixWorld(true); a = this.where(S + 'UpperArm'); }
-    if (mid.lengthSq() > 1e-6) pole.lerp(mid.normalize(), 1 - k); const bend = () => bendAt(a, P, UPPER, FORE, pole); let el = bend();
+      const u = now.p.clone().sub(a).normalize(), w = P.clone().sub(a).normalize(), lift = Q().slerp(Q().setFromUnitVectors(u, w), (0.16 + 0.19 * ease((P.distanceTo(a) - 0.51) / 0.25)) * k); this.set(S + 'Clavicle', lift.multiply(this.facing(S + 'Clavicle'))); this.bones[S + 'Clavicle'].updateMatrixWorld(true); a = this.where(S + 'UpperArm'); }
+    if (mid.lengthSq() > 1e-6) pole.lerp(mid.normalize(), 1 - k);
+    // Past normal reach, preserve a bent elbow and put most of the extra reach at the shoulder.
+    const bend = () => {
+      const distance = P.distanceTo(a), long = ease((distance - 0.52) / 0.25);
+      const extra = Math.max(0, distance * (1 + (0.045 + 0.082 * long) * k) - UPPER - FORE);
+      return bendAt(a, P, UPPER + extra * 0.73, FORE + extra * 0.27, pole);
+    };
+    let el = bend();
     // a wrist only bends so far. Past that the whole hand turns about its palm, so what it holds stays in it
     for (let n = 0; n < 3; n++) { const b = Z.clone().applyQuaternion(Q1), d = el.clone().sub(P).normalize(), x = b.angleTo(d), lim = r.wrist + (1 - k) * 0.5; if (x <= lim) break; const grip = PALM.clone().applyQuaternion(Q1).add(P); Q1.premultiply(Q().slerp(Q().setFromUnitVectors(b, d), (x - lim) / x)); P.copy(grip).sub(PALM.clone().applyQuaternion(Q1)); el = bend(); }
     const over = Math.max(0, P.distanceTo(a) - UPPER - FORE), hq = Q1.multiply(HAND), up = facing(el.clone().sub(a), pole), z = Z.clone().applyQuaternion(up), f = P.clone().sub(el), fq = facing(f, z.clone().cross(f)), rel = fq.clone().invert().multiply(hq);
     const t = 2 * Math.atan2(rel.x, rel.w) - r.side * 91 * DEG, next = this.twist[S] + wrap(t - this.twist[S]); this.twist[S] = Math.abs(next) > 3.6 ? wrap(next) : next; const w = this.twist[S];
     const curls = Object.keys(this.bones).filter((n) => n.startsWith(S + 'Finger')).map((n) => [n, this.bones[n].quaternion.clone()] as const);
-    this.set(S + 'UpperArm', up); { const l = this.own[S + 'UpperArm'].clone().invert().multiply(this.bones[S + 'UpperArm'].quaternion), roll = wrap(2 * Math.atan2(l.x, l.w)); this.bones[S + 'UpTwist'].quaternion.setFromAxisAngle(X, -roll * 0.75); }
-    // the turn of the hand is spread down the forearm, as it is in a real arm
-    this.set(S + 'Forearm', fq.multiply(Q().setFromAxisAngle(X, w * 0.3)), el); this.bones[S + 'ForeTwist'].quaternion.setFromAxisAngle(X, w * 0.33); this.bones[S + 'ForeTwist1'].quaternion.setFromAxisAngle(X, w * 0.65); this.set(S + 'Hand', hq, P);
+    this.set(S + 'UpperArm', up); { const l = this.own[S + 'UpperArm'].clone().invert().multiply(this.bones[S + 'UpperArm'].quaternion), roll = wrap(2 * Math.atan2(l.x, l.w)); this.bones[S + 'UpTwist'].quaternion.setFromAxisAngle(X, -roll * 0.75).multiply(this.own[S + 'UpTwist']); }
+    // Twist bones have their own bind axes. Rotate about the parent's X before applying that rest rotation.
+    // Keep both twist pivots on the elbow-to-wrist segment even during a long reach.
+    this.set(S + 'Forearm', fq.multiply(Q().setFromAxisAngle(X, w * 0.3)), el); this.bones[S + 'ForeTwist'].position.set(f.length() * 0.5 / SIZE, 0, 0);
+    this.bones[S + 'ForeTwist1'].position.set(f.length() / SIZE, 0, 0);
+    this.bones[S + 'ForeTwist'].quaternion.setFromAxisAngle(X, w * 0.33).multiply(this.own[S + 'ForeTwist']); this.bones[S + 'ForeTwist1'].quaternion.setFromAxisAngle(X, w * 0.65).multiply(this.own[S + 'ForeTwist1']); this.set(S + 'Hand', hq, P);
     this.fingers(S, r.side, r.fingers); if (k < 1) for (const [n, q] of curls) this.bones[n].quaternion.slerp(q, 1 - k); this.bones[S + 'UpperArm'].updateMatrixWorld(true); return over;
   }
   private fingers(S: string, s: number, n: number[]) {
@@ -84,16 +128,58 @@ export class Body {
   }
   constructor(own: THREE.Object3D, outer: THREE.Object3D, private moves: Moves) {
     this.own = new Figure(own); this.outer = new Figure(outer); this.group.add(this.own.group, this.outer.group); const none = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-    const cloth = (m: THREE.MeshStandardMaterial, hood: boolean) => { m.side = THREE.DoubleSide; m.metalness = 0; m.roughness = 0.82; for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 8; m.onBeforeCompile = (sh) => { traced(sh); if (!hood) return; // the hood behind your neck would fill the view when you look down
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTall = position.y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTall;').replace('#include <clipping_planes_fragment>', 'if (vTall > 1.455) discard;\n#include <clipping_planes_fragment>'); }; m.customProgramCacheKey = () => 'cloth' + hood; };
+    const grain = fabricDetail();
+    const cloth = (m: THREE.MeshStandardMaterial, hood: boolean) => {
+      m.side = THREE.DoubleSide; m.metalness = 0; m.roughness = 0.89;
+      for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = 8;
+      m.normalScale.setScalar(0.91);
+      m.onBeforeCompile = (sh) => {
+        traced(sh);
+        sh.uniforms.grain = { value: grain };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+          attribute float skinArea;
+          varying vec2 vBody;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+          vBody = vec2(position.y, skinArea);`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+          uniform sampler2D grain;
+          varying vec2 vBody;`).replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 weave = texture2D(grain, vMapUv * 18.0).rgb - 0.5;
+          diffuseColor.rgb *= mix(vec3(0.94), vec3(0.92, 0.81, 0.8), vBody.y) * (1.0 + weave.z * mix(0.24, 0.12, vBody.y));`)
+          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          normal = normalize(normal + tbn * vec3(weave.xy * mix(0.14, 0.09, vBody.y), 0.0));`)
+          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor -= 0.2 * vBody.y;`);
+        if (hood) sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `if (vBody.x > 1.455) discard;
+          #include <clipping_planes_fragment>`);
+      };
+      m.customProgramCacheKey = () => 'cloth' + hood;
+    };
     for (const f of [this.own, this.outer]) f.tuck();
     for (const s of this.own.meshes) { s.castShadow = false; s.receiveShadow = true; if (s.name.startsWith('head')) s.visible = false; else cloth(s.material as THREE.MeshStandardMaterial, true); }
     for (const s of this.outer.meshes) { s.castShadow = true; const f = s.material as THREE.MeshStandardMaterial; if (s.name.startsWith('head')) { f.metalness = 0; if (f.name.startsWith('hair')) { f.transparent = false; f.alphaTest = 0.5; f.color.set(0x3a2f28); f.side = THREE.DoubleSide; } } else cloth(f, false); this.skins.push([s, f, none]); s.material = none; }
+    const cuff = knitCuff();
+    for (const f of [this.own, this.outer]) for (const side of ['L', 'R']) {
+      const band: THREE.Mesh = cuff.clone();
+      f.bones[side + 'ForeTwist1'].add(band);
+      band.quaternion.copy(f.own[side + 'ForeTwist1']).invert();
+      band.receiveShadow = true;
+      if (f === this.outer) { band.castShadow = true; this.skins.push([band, cuff.material, none]); band.material = none; }
+    }
   }
   /** Swaps to the outer copy for a mirror, and back for your own eyes. */
-  seen(on: boolean) { this.own.group.visible = !on; for (const [m, face, no] of this.skins) m.material = on ? face : no; }
+  private reflectedWatch?: THREE.Group;
+  seen(on: boolean) { this.own.group.visible = !on; if (this.reflectedWatch) this.reflectedWatch.visible = on; for (const [m, face, no] of this.skins) m.material = on ? face : no; }
   /** Where something worn on the left forearm hangs: the wrist at the origin, the back of the arm up, the elbow along +Z. */
-  wear(make: () => THREE.Object3D) { for (const f of [this.own, this.outer]) { const g = new THREE.Group(); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, -1, 0), V(0, 0, 1), V(-1, 0, 0))); g.add(make()); f.bones.LForeTwist1.add(g); } }
+  wear(make: () => THREE.Object3D) {
+    for (const f of [this.own, this.outer]) {
+      const g = new THREE.Group();
+      g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, -1, 0), V(0, 0, 1), V(-1, 0, 0)));
+      g.quaternion.premultiply(f.own.LForeTwist1.clone().invert());
+      g.add(make());
+      f.bones.LForeTwist1.add(g);
+      if (f === this.outer) { this.reflectedWatch = g; g.visible = false; }
+    }
+  }
 
   /** Reads one moment of a recording: how far bone `b` has turned from rest, and for b = -1 where the hips are. */
   private read(c: Clip, t: number, b: number, out: THREE.Quaternion) { const N = this.moves.bones.length, row = 3 + N * 4, f = ((t % c.frames) + c.frames) % c.frames, i = Math.floor(f), k = f - i, D = this.moves.data, at = (j: number) => (c.from + (j % c.frames)) * row + 3 + b * 4, q = (o: number) => Q().set(D[o] / 32767, D[o + 1] / 32767, D[o + 2] / 32767, D[o + 3] / 32767); return out.copy(q(at(i))).slerp(q(at(i + 1)), k).normalize(); }
@@ -125,4 +211,45 @@ export class Body {
   /** Puts an arm where its hand should be in both copies. Your own view and the outside may give the hand a different share of the work. */
   arm(r: Reach, outside: number) { this.outer.arm({ ...r, task: outside }, this.yaw); return this.own.arm(r, this.yaw); }
   private spot(eye: THREE.Vector3, s: number, yaw: number) { return V(s * 0.1, 0, 0.1).applyAxisAngle(Y, yaw).add(eye).setY(0); }
+}
+
+// A rolled edge, rib knit and two raised seams. Local X runs from elbow to hand.
+function knitCuff() {
+  const profile = [[-66, 28], [-60, 38], [-55, 40], [-51, 40], [-48, 37], [-47, 34], [-44, 35], [-42, 35], [-40, 33], [-36, 32],
+    [-15, 32], [-11, 33], [12, 34], [15, 35], [18, 35], [20, 33], [20, 25], [15, 16], [6, 10], [0, 0]];
+  const points: number[] = [], rgb: number[] = [], faces: number[] = [], n = 240;
+  const yarn = new THREE.Color(0x36312c);
+  profile.forEach(([x, r], i) => {
+    for (let j = 0; j < n; j++) {
+      const a = j * Math.PI * 2 / n, rib = i >= 8 && i <= 12 ? Math.cos(60 * a) : 0;
+      const radius = (r + 0.32 * rib) / 1000, shade = (i === 5 || i >= 16 ? 0.42 : i === 6 || i === 14 ? 1.35 : 1) + 0.18 * rib;
+      points.push(x / 1000, Math.cos(a) * radius, Math.sin(a) * radius);
+      rgb.push(yarn.r * shade, yarn.g * shade, yarn.b * shade);
+      if (i) { const a = i * n + j, b = i * n + (j + 1) % n; faces.push(a - n, b - n, a, b - n, b, a); }
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
+  geo.setIndex(faces); geo.computeVertexNormals();
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }));
+}
+
+// Mipmapped fibre and pore detail follows the original UVs, including across bent fingers.
+function fabricDetail() {
+  const size = 128, data = new Uint8Array(size * size * 4), random = rng(4829);
+  for (let i = 0; i < size * size; i++) {
+    const x = i % size, y = Math.floor(i / size);
+    data[4 * i] = random() * 255;
+    data[4 * i + 1] = random() * 255;
+    data[4 * i + 2] = random() * 180 + ((x + y) % 4 < 2 ? 75 : 0);
+    data[4 * i + 3] = 255;
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.generateMipmaps = true;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.needsUpdate = true;
+  return texture;
 }

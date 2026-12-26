@@ -201,6 +201,10 @@ Under a full Moon it is about 4, and the yard has sharp shadows.
 
 **Starting:** choose the time of year and the Moon, then start. Each choice is a real date. The lessons are in the Field Guide.
 
+The Field Guide groups targets by how high they are now and by kind. Above 30 degrees the view is usually clearer. Below 8 degrees trees often get in the way.
+
+The sky loads nearby fields of faint Gaia stars and maps of the light between them. In crowded globular clusters some stars are estimates. As more stars come into view, their light comes out of the unresolved glow. Castor, Porrima, Achird and 61 Cygni follow their measured orbits. The Trapezium counts separately from Orion at 100x and above.
+
 ## Comedy, in small doses
 
 The flop, the dust cap, carrying a 14" tube (you walk slower and grunt), and a neighbour whose motion-sensor floodlight has terrible timing.

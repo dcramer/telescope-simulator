@@ -2,7 +2,10 @@ import { SITE } from './ephem';
 import { LIFT } from './orbits';
 import * as THREE from 'three';
 import { NOISE } from './glsl';
-import { SMUDGES } from './catalog';
+import { SMUDGES, type Smudge } from './catalog';
+import atlas from '../data/atlas.json';
+
+interface MapInfo { half: number; sb?: number; resolved?: number[] }
 import { skyBasis } from './bodies';
 import { vec } from './ephem';
 import { DEG } from '../core/noise';
@@ -17,9 +20,27 @@ export class DeepSky {
   /** 0..1: how much faint structure shows. Grows with aperture and with time spent looking. */
   depth = { value: 0.5 };
   private made = new Map<string, { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; d: THREE.Vector3 }>();
+  private limit = 6;
+  private camera?: THREE.Camera;
+  private forward = new THREE.Vector3();
+  private centre = new THREE.Vector3();
+
+  prepare(camera: THREE.Camera, limit: number) {
+    this.camera = camera;
+    this.limit = limit;
+    this.forward.set(0, 0, -1).transformDirection(camera.matrixWorld);
+  }
+
   constructor() {
     const geo = new THREE.PlaneGeometry(2, 2);
-    for (const s of SMUDGES) {
+    const maps: Smudge[] = [];
+    for (const [id, t] of Object.entries(atlas)) {
+      if (t.kind === 'open') continue;
+      const line = t.kind === 'planetary' || (t.kind === 'nebula' && id !== 'M78');
+      maps.push({ id, ra: t.ra, dec: t.dec, kind: 8, half: t.size, pa: 0, p: [0,0,0,0], sb: 40,
+        line: line ? 1 : 0, tint: line ? [0.78, 1, 0.92] : [0.97, 0.98, 1] });
+    }
+    for (const s of [...SMUDGES, ...maps]) {
       const mat = new THREE.ShaderMaterial({
         defines: { KIND: s.kind }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         uniforms: { uP: { value: new THREE.Vector4(...s.p) }, uPA: { value: s.pa * DEG }, uGain: this.gain, uAmp: { value: 10 ** (0.4 * (21.9 - s.sb)) }, uTint: { value: new THREE.Color(...(s.tint ?? [0.92, 0.96, 1])) }, uHalf: { value: s.half }, uUhc: this.uhc, uLine: { value: s.line ?? 0 }, uCol: this.colour, uDepth: this.depth, tMap: { value: null } },
@@ -103,14 +124,48 @@ export class DeepSky {
       this.group.add(mesh); this.made.set(s.id, { mesh, mat, d });
     }
   }
-  /** Swaps the drawn shapes for maps made from real photographs, where there is one. */
+  /** Three only visits these meshes when the camera frustum reaches them. */
   async loadMaps(base: string) {
-    try {
-      const r = await fetch(base + 'deep/index.json'); if (!r.ok) return; const list = (await r.json()) as Record<string, { half: number; gain?: number }>, l = new THREE.TextureLoader();
-      await Promise.all([...this.made].map(async ([id, o]) => { const m = list[id]; if (!m?.half) return; const t = await l.loadAsync(`${base}deep/${id}.webp`); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
-        o.mat.uniforms.tMap.value = t; o.mat.defines.KIND = 8; o.mat.needsUpdate = true; const h = Math.tan(m.half / 60 * DEG); o.mesh.matrix.copy(skyBasis(o.d)).scale(new THREE.Vector3(h, h, h)).setPosition(o.d);
-        for (const twin of { M31: ['M32', 'M110'], M51: ['M51b'] }[id] ?? []) { const w = this.made.get(twin); if (w) w.mesh.visible = false; } }));
-    } catch { /* the drawn shapes still work */ }
+    const read = async (name: string): Promise<Record<string, MapInfo>> => {
+      try { return await (await fetch(base + 'deep/' + name + '.json')).json(); }
+      catch { return {}; }
+    };
+    const list = Object.assign({}, ...await Promise.all([read('index'), read('atlas')]));
+    const loader = new THREE.TextureLoader();
+    for (const [id, o] of this.made) {
+      const m: MapInfo = list[id];
+      if (!m) continue;
+      const amp = m.sb === undefined ? o.mat.uniforms.uAmp.value : 10 ** (0.4 * (21.9 - m.sb));
+      let requested = false;
+      o.mesh.onBeforeRender = (_r, _scene, camera) => {
+        if (m.resolved) {
+          const at = THREE.MathUtils.clamp(this.limit - 8, 0, m.resolved.length - 1);
+          const resolved = THREE.MathUtils.lerp(m.resolved[Math.floor(at)], m.resolved[Math.ceil(at)], at % 1);
+          o.mat.uniforms.uAmp.value = amp * (1 - resolved);
+        }
+        // Reflection probes also visit every mesh. Only the active viewing
+        // camera may request a map, and only near the gaze for a wide view.
+        if (requested || camera !== this.camera || !(camera instanceof THREE.PerspectiveCamera)) return;
+        if (camera.fov >= 10) {
+          this.centre.copy(o.d).transformDirection(this.group.matrixWorld);
+          if (m.half < 9 || this.centre.y < 0 || this.forward.dot(this.centre) < Math.cos(12 * DEG)) return;
+        }
+        requested = true;
+        loader.load(base + 'deep/' + id + '.webp', texture => {
+          texture.colorSpace = THREE.NoColorSpace;
+          texture.anisotropy = 4;
+          o.mat.uniforms.tMap.value = texture;
+          o.mat.uniforms.uAmp.value = amp;
+          o.mat.defines.KIND = 8;
+          o.mat.needsUpdate = true;
+          const h = Math.tan(m.half / 60 * DEG);
+          o.mesh.matrix.copy(skyBasis(o.d)).scale(new THREE.Vector3(h, h, h)).setPosition(o.d);
+          for (const twin of { M31: ['M32', 'M110'], M51: ['M51b'] }[id] ?? []) {
+            const w = this.made.get(twin);
+            if (w) w.mesh.visible = false;
+          }
+        });
+      };
+    }
   }
 }
-

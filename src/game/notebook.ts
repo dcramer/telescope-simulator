@@ -35,9 +35,21 @@ export class Notebook {
       + `<ul class="steps">${steps.map((s, k) => `<li class="${s.done ? 'done' : k === i ? 'now' : ''}">${s.text}</li>`).join('')}</ul>`;
   }
   private sky() {
-    const g = this.g, all = TARGETS.map((t) => ({ t, ...g.altAz(t) })), up = all.filter((x) => x.alt > 8).sort((a, b) => a.t.kind === b.t.kind ? 0 : 0), down = all.filter((x) => x.alt <= 8), purist = g.settings.help === 'purist';
+    const g = this.g, all = TARGETS.map((t) => ({ t, ...g.altAz(t) })).sort((a, b) => b.alt - a.alt), purist = g.settings.help === 'purist';
     const row = ({ t, alt, az }: { t: Target; alt: number; az: number }) => { const sel = g.target?.id === t.id, seen = g.progress.logged.has(t.id); return `<button class="row ${seen ? 'seen' : ''} ${alt <= 8 ? 'down' : ''}" data-do="target" data-v="${t.id}" aria-pressed="${sel}"><b>${t.name}<i>${alt > 8 ? `${Math.round(alt)}° up` : 'not up'}</i></b><span>${KIND_LABEL[t.kind]}${t.sub !== t.name && !['Planet', 'Earth’s moon'].includes(t.sub) ? `, ${t.sub}` : ''}. ${alt > 8 ? up1(where(az, alt)) : 'Below the horizon or behind the trees'}</span></button>${sel ? `<div class="detail"><p>${t.see}</p><p class="soft">Best magnification: ${t.power}.${t.filter ? ` Try the ${t.filter === 'uhc' ? 'nebula' : 'Moon'} filter.` : ''}</p>${alt > 8 && !purist ? `<button class="act" data-do="laser">Point the laser at it</button>` : ''}</div>` : ''}`; };
-    return `<h2>What to look at</h2><p class="soft">${g.progress.logged.size} of ${TARGETS.length} seen so far. Choose one to make it your target.</p>${up.map(row).join('')}<h3>Not up tonight</h3>${down.map(row).join('')}`;
+    const section = (title: string, from: number, to: number) => {
+      const rows = all.filter(x => x.alt > from && x.alt <= to);
+      if (!rows.length) return '';
+      const groups = Object.entries(KIND_LABEL).map(([kind, label]) => {
+        const group = rows.filter(x => x.t.kind === kind);
+        if (!group.length) return '';
+        const open = group.some(x => x.t.id === g.target?.id) || (from === 30 && group.length < 4);
+        return `<details class="how" ${open ? 'open' : ''}><summary>${label} (${group.length})</summary>${group.map(row).join('')}</details>`;
+      });
+      return `<h3>${title}</h3>${groups.join('')}`;
+    };
+    return `<h2>What to look at</h2><p class="soft">${g.progress.logged.size} of ${TARGETS.length} seen so far. Choose one to make it your target.</p>
+      ${section('High in the sky now', 30, 90)}${section('Low in the sky', 8, 30)}${section('Below the trees or horizon', -91, 8)}`;
   }
   private gear() {
     const g = this.g, R = g.rig, o = (() => { const m = g.mode; g.mode = 'eyepiece'; const x = g.optic(); g.mode = m; return x; })(), S = R.spec;

@@ -1,7 +1,13 @@
 """Called by python -I tools/build-sky.py atlas RAW after deep and the Gaia export.
 RAW/gaia/f-ID.csv: Gaia DR3 ra,dec,G,BP-RP,pmra,pmdec,pmra_error in catalogue order.
 RAW/img/ID-survey.jpg: CDS hips2fits, ICRS TAN at the atlas centre, width in arcmin.
-RAW/verify/ID-ps.jpg: 24 arcmin Pan-STARRS field for small or sparse cutouts.
+Use square cutouts of 384 px below 7 arcmin, 640 px up to 35 arcmin and 1024 px above.
+For ri use ID-r.fits and ID-i.fits, also ID-ip.jpg (IPHAS/DR2/halpha) for NGC 2237 and 7000.
+RAW/verify/ID-ps.jpg: 24 arcmin Pan-STARRS field for widths below 12 arcmin and all
+surveys except ps and sdss. 'orion' uses the M42 plate fit from the deep step.
+The reference ellipse defines the photometric aperture. Diffuse gas magnitudes marked
+estimated in atlas.json exclude the embedded stars. Galaxy sizes use the catalogue axes.
+
 """
 import json
 import re
@@ -12,7 +18,7 @@ from PIL import Image
 from scipy import ndimage as nd
 from scipy.optimize import root
 
-SURVEYS = dict(ip='IPHAS/DR2/halpha', ps='PanSTARRS/DR1/color-i-r-g',
+SURVEYS = dict(ri='PanSTARRS/DR1/r and i (FITS)', ps='PanSTARRS/DR1/color-i-r-g',
                sdss='SDSS9/color', vph='VPHAS/DR4/color', hst='HST/EPO', eso='ESO/EPO')
 
 
@@ -27,14 +33,67 @@ def field(path, x, width):
     im = Image.open(path)
     assert im.width == im.height and im.width <= 2048
     header = im.info['comment'].decode('ascii')
+    check_wcs(header, im.width, x, width)
+    return np.asarray(im.convert('RGB'), dtype=np.float32)/255
+
+
+def check_wcs(header, size, x, width):
     wcs = dict(re.findall(r'(\w+)\s*=\s*([+\-0-9.E]+)', header))
     assert 'RA---TAN' in header and 'DEC--TAN' in header
     for i, key, sign in [('1', 'ra', -1), ('2', 'dec', 1)]:
         assert abs(float(wcs['CRVAL'+i])-x[key]) < .00001
-        assert abs(float(wcs['CRPIX'+i])-im.width/2) < 1
-        assert abs(float(wcs['CDELT'+i])*60*im.width/width-sign) < .001
+        assert abs(float(wcs['CRPIX'+i])-size/2) < 1
+        assert abs(float(wcs['CDELT'+i])*60*size/width-sign) < .001
     assert not re.search(r'(PC\d_\d|CD\d_\d|CROTA)', header)
-    return np.asarray(im.convert('RGB'), dtype=np.float32)/255
+
+
+
+def band(path, x):
+    # hips2fits returns one header block and big-endian floats, south first.
+    with path.open('rb') as f:
+        header = f.read(2880).decode('ascii')
+        check_wcs(header, 1024, x, x['width'])
+        for key,value in [('BITPIX',-32),('NAXIS',2),('NAXIS1',1024),('NAXIS2',1024)]:
+            assert re.search(rf'{key}\s*=\s*{value}\s',header)
+        assert 'END ' in header
+        return np.fromfile(f, '>f4', 1024**2).reshape(1024,1024)[::-1]
+
+
+def filaments(src,n,x):
+    # PS1 removes much of the diffuse background. Continuum subtraction
+    # recovers thin emission fronts that a morphological opening erases.
+    red, ir = [band(src/f'img/{n}-{b}.fits', x) for b in 'ri']
+    v = red - .9*ir
+    v[~np.isfinite(v)] = 0
+    size = len(v)
+    y,z = np.ogrid[-.5:.5:size*1j,-.5:.5:size*1j]
+    if n in ('NGC2024','IC434'):
+        # Mask Alnitak's halo, and keep the Flame out of IC 434.
+        e,b = project(x,85.1897,-1.9426)
+        v *= np.clip((np.hypot(z*x['width']+e, y*x['width']+b)-4)/3,0,1)
+        if n == 'IC434':
+            e,b = project(x,85.427375,-1.856278)
+            v *= np.clip((np.hypot(z*x['width']+e, y*x['width']+b)-12)/5,0,1)
+    veil = n in ('NGC6960','NGC6992')
+    smooth = nd.gaussian_filter(nd.median_filter(v,3),1.1 if veil else 2)
+    if n in ('NGC7000','NGC2237'):
+        # IPHAS preserves the extended H-alpha background. Fill its gaps
+        # with a low-resolution estimate from the surrounding valid pixels.
+        ha = field(src/f'img/{n}-ip.jpg', x, x['width'])[:,:,0]
+        hole = nd.binary_dilation(nd.binary_opening(ha>.98, iterations=5), iterations=8)
+        if n == 'NGC7000': hole |= (z < -.14) & (y > -.09)
+        ha = nd.grey_opening(ha, size=13)
+        ha[hole] = 0
+        for sigma in (18, 48, 100):
+            weight = nd.gaussian_filter((~hole).astype(float),sigma)
+            fill = nd.gaussian_filter(ha,sigma)/np.maximum(.04,weight)
+            ha[hole] = fill[hole]
+            hole &= weight<.04
+        floor = np.percentile(ha,24)
+        low = np.maximum(0,nd.gaussian_filter(ha,8)-floor)
+        high = nd.gaussian_filter(np.maximum(smooth-.12,0),3)
+        return low**1.6 + .24*high
+    return np.maximum(smooth-(.12 if veil else .095),0)**1.25
 
 
 def register(im, width, east, north, mag):
@@ -65,24 +124,20 @@ def diffuse(n, x, src, g):
         f = np.load(src/'deep/orion.npz')
         u = (np.arange(512)+.5-256)*width/512/f['scale']
         return nd.map_coordinates(f['light'], np.meshgrid(f['y']+u, f['x']+u, indexing='ij'), order=1)
-    im = field(src/f'img/{n}-{survey}.jpg', x, width)
+    im = None if survey == 'ri' else field(src/f'img/{n}-{survey}.jpg', x, width)
     ref = src/f'verify/{n}-ps.jpg'
-    if ref.exists():
+    if width < 12 or survey not in ('ps','sdss'):
         count = register(field(ref, x, 24), 24, east, north, g[:,2])
     else:
         count = register(im, width, east, north, g[:,2])
     print(n, 'registration stars', count)
+    if survey == 'ri': return filaments(src,n,x)
     size = len(im)
     sc = width/size
     v = im @ np.array([.24,.5,.26], dtype=np.float32)
-    if survey == 'vph': v = im @ np.array([.55,.32,.13], dtype=np.float32)
-    if n in ('NGC6960', 'NGC6992'):
-        v = np.maximum(0, im[:,:,1] - .45*im[:,:,0] - .25*im[:,:,2])
-    if n == 'IC434': v = np.maximum(0, im[:,:,1] - im[:,:,0]*.7)
-    bad = im.min(2) > .985
-    if survey == 'hst' or n == 'NGC7009': v[bad] = 0
-    if survey == 'ip': bad = nd.binary_dilation(nd.binary_opening(bad, iterations=3), iterations=5)
-    else: bad[:] = False
+    if survey == 'vph': v = im @ np.array([.70,.23,.07], dtype=np.float32)
+    if survey == 'hst' or n == 'NGC7009': v[im.min(2) > .985] = 0
+    bad = np.zeros((size,size), bool)
     # Mask foreground stars. Gaia also lists galaxy nuclei and H II knots.
     for a,b,star in zip(east,north,g):
         m = star[2]
@@ -90,7 +145,7 @@ def diffuse(n, x, src, g):
         if abs(a)+abs(b) > width or m > 18: continue
         if x['kind'] == 'galaxy' and (np.hypot(a,b) < .06 or
                 (m > 14 and not np.hypot(*star[4:6]) > 4*star[6])): continue
-        if n in ('NGC6543','NGC2392','NGC7009'): r = min(r, 2/sc/60)
+        if n in ('NGC6543','NGC2392','NGC7009','NGC2438'): r = min(r, 2/sc/60)
         u,w = size/2-a/sc-.5, size/2-b/sc-.5
         i,j = max(0,int(u-r)), max(0,int(w-r))
         h,k = min(size,int(w+r+2)), min(size,int(u+r+2))
@@ -109,7 +164,8 @@ def diffuse(n, x, src, g):
     top = np.percentile(v[radius<.66], 99.94)
     assert top > .001
     # Approximate inverse display stretch, then integrate in linear flux.
-    return np.sinh(np.minimum(v/top, 1.05)*(4.2 if x['kind']=='galaxy' else 2.2))
+    stretch = 6.5 if x['kind']=='galaxy' else 5.2 if n in ('M16','M20','M78') else 2.2
+    return np.sinh(np.minimum(v/top,1.05)*stretch)
 
 
 def globular(n, x, g, a):
@@ -134,12 +190,9 @@ def globular(n, x, g, a):
     cdf /= cdf[-1]
     d = np.hypot(*project(x,*a[:2]))
     dm = np.hypot(*(g[:,4:6]-x['pm']).T)
-    # M71 lies in a dense disc field. Use the narrow proper-motion peak.
-    # Its transformed giants alone reach Harris V_t. Allow 0.26 mag for the
-    # unresolved faint population, within the spread in integrated V estimates.
-    if n == 'M71':
-        a[2][(dm < .65) & (d < rt)] += .26
-    member = (dm < (.65 if n == 'M71' else 2.5)) & (d < rt) & (a[2]>=8) & (a[2]<15.8)
+    # M71 has a narrow peak in a crowded disc field. Its 2.3 km/s dispersion
+    # at 4 kpc corresponds to ~0.12 mas/yr. Keep about 2.5 sigma for this one.
+    member = (dm < (.30 if n == 'M71' else 2.5)) & (d < rt) & (a[2]>=8) & (a[2]<15.8)
     inner = min(rh, 1.5*rc)
     outer = (d >= inner) & (d < 3*rh) & member
     f0,f1 = np.interp([inner,3*rh],r,cdf)
@@ -170,7 +223,8 @@ def write_map(out,n,x,light,width,bins):
         major = axis*np.sin(pa) + axis[:,None]*np.cos(pa)
         minor = axis*np.cos(pa) - axis[:,None]*np.sin(pa)
         r = np.hypot(major/x['size'],minor/x['minor'])*2
-        light *= np.clip((1-r)/(.26 if n=='M43' else .17),0,1)
+        taper = np.clip((1-r)/(.6 if n=='M43' else .32),0,1)
+        light *= taper*taper*(3-2*taper)
     light /= light.max()
     sb = round(float(x['mag']+2.5*np.log10(light.sum()*(sc*60)**2)),4)
     path = out/f'deep/{n}.webp'
@@ -193,7 +247,7 @@ def write_map(out,n,x,light,width,bins):
         loss = lambda im: np.mean(np.abs(im-light))
         assert all(loss(decoded)<loss(alt) for i in range(4) for alt in
                    ([np.rot90(decoded,i)] if i else [])+[np.rot90(decoded.T,i)])
-    print(n,'V',x['mag'],round(measured,5),'peak',sb,'sizes',x['rh'] if bins else (round(a,3),round(b,3)))
+    print(n, 'V', x['mag'], round(measured,5), 'peak', sb, 'sizes', x['rh'] if bins else (round(float(a),3), round(float(b),3)))
     return dict(half=width/2,sb=sb,**({'resolved':bins} if bins else {}))
 
 

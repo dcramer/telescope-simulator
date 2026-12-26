@@ -1,6 +1,7 @@
 """Makes the sky maps in public/data from public surveys. See CREDITS.md for where each comes from.
 
-Usage: python build-sky.py <part> <source folder> [old Moon folder]     part: milky | moon | planets | stars | deep | atlas
+Usage: python -I build-sky.py <part> <source folder> [old Moon folder]     part: milky | moon | planets | stars | deep | atlas
+After stars and deep, run atlas to write the individual Gaia fields and calibrated maps.
 Needs numpy, scipy, pillow, tifffile and imagecodecs, and ImageMagick to read the Milky Way.
 """
 import sys, os, json, csv, subprocess
@@ -103,6 +104,7 @@ elif part == 'deep':
             print('M42 fit', best[:5]); X, Y = best[5] + best[3], best[6] + best[4]; pk = (nd.maximum_filter(hp, 7) == hp) & (hp > .12); py, px = np.nonzero(pk); from scipy.spatial import cKDTree; T = cKDTree(np.stack([px, py], 1))
             for r in (12, 6, 3, 2):
                 d, i = T.query(np.stack([X, Y], 1), distance_upper_bound=r); k = np.isfinite(d); B = np.stack([ge, gn, np.ones_like(ge)], 1); cx, cy = [np.linalg.lstsq(B[k], v[i[k]].astype(float), rcond=None)[0] for v in (px, py)]; X, Y = B @ cx, B @ cy
+            assert k.sum() >= 50 and np.sqrt((d[k]**2).mean()) < 1.5 and cx[0]<0 and cy[1]<0
             print('matched', int(k.sum()), 'error px', float(np.sqrt((d[k] ** 2).mean())), cx, cy); N = 2048; q = fov / N; yy, xx = np.mgrid[0:N, 0:N]; E, Nn = -(xx + .5 - N / 2) * q, -(yy + .5 - N / 2) * q; U, V = cx[0] * E + cx[1] * Nn + cx[2], cy[0] * E + cy[1] * Nn + cy[2]
             fine = np.asarray(big.resize((3200, int(3200 * big.height / big.width)), Image.LANCZOS)).astype(np.float32) / 255; a = np.stack([nd.map_coordinates(fine[..., i], [V * 2, U * 2], order=1, cval=0) for i in range(3)], 2); inside = np.clip(np.minimum(np.minimum(U, W - U), np.minimum(V, H - V)) / 160, 0, 1); inside = inside * inside * (3 - 2 * inside); sc = q
             a, _ = nostars(a, sc, e, no, g[:, 2], size, grow); wide = np.asarray(Image.open(f'{SRC}/img/M42w.jpg').convert('RGB').resize((N, N), Image.LANCZOS)).astype(np.float32) / 255; wide, _ = nostars(wide, sc, e, no, g[:, 2], 5, 2.2); wl = nd.gaussian_filter(nd.grey_opening(wide.mean(2), 9), 26); al = nd.gaussian_filter(a.mean(2), 5); ring = (inside > .05) & (inside < .9); f = np.polyfit(wl[ring], al[ring], 1); print('join', f); a = a * inside[..., None] + (np.clip(wl * f[0] + f[1], 0, 1) * (1 - inside))[..., None] * np.array([.95, 1, 1.05])
@@ -126,9 +128,19 @@ elif part == 'deep':
             # Separate M43 for its own flux calibration. Keep the original Gaia plate solution.
             e43, n43 = tan(83.88075, -5.267472, ra, de)
             px, py = W/2 - .5 - e43/sc, H/2 - .5 - n43/sc
+            # Undo the remaining stretch in this unusually high dynamic range
+            # region. Split with the same smooth boundary on both sides.
+            lin = lin**2.4
             np.savez(f'{SRC}/deep/orion.npz', light=lin, x=px, y=py, scale=sc*60)
-            lin *= np.clip((np.hypot((X-px)*sc*60/5, (Y-py)*sc*60/6) - .74)/.26, 0, 1)
+            weight = np.clip((1-np.hypot((X-px)*sc*60/5, (Y-py)*sc*60/6))/.6, 0, 1)
+            lin *= 1-weight**2*(3-2*weight)
+            lin *= 10**(.4*(16.2-4.0))/(lin.sum()*(3600*sc)**2)
         out = np.power(lin, 1 / 2.4)[..., None] * (.55 + .45 * hue); im = Image.fromarray(np.clip(out * 255 + .5, 0, 255).astype(np.uint8)); im.save(f'{OUT}/deep/{n}.webp', quality=90, method=6); print(n, im.size, os.path.getsize(f'{OUT}/deep/{n}.webp') // 1024, 'kB')
+        if n == 'M42':
+            measured = (np.array(Image.open(f'{OUT}/deep/{n}.webp')).max(2)/255)**2.4
+            magnitude = 16.2 - 2.5*np.log10(measured.sum()*(3600*sc)**2)
+            print(n, 'decoded V', magnitude)
+            assert abs(magnitude-4.0) < .3
     json.dump({n: {'half': MAPS[n][3] * 30} for n in MAPS if os.path.exists(f'{OUT}/deep/{n}.webp')}, open(f'{OUT}/deep/index.json', 'w'))   # several maps may be built at once
 
 elif part == 'atlas':

@@ -31,13 +31,13 @@
   "NGC2169": {"kind": "open", "ra": 92.101458, "dec": 13.964861, "mag": 5.9, "size": 7, "radius": 0.3},
   "M16": {"kind": "nebula", "ra": 274.700708, "dec": -13.807222, "mag": 8, "size": 35, "minor": 28, "pa": 0, "survey": "vph", "radius": 0.467, "width": 50.75, "estimated": true},
   "M20": {"kind": "nebula", "ra": 270.675458, "dec": -22.971889, "mag": 8.5, "size": 28.0, "minor": 28.0, "pa": 0, "survey": "vph", "radius": 0.373, "width": 40.6},
-  "M43": {"kind": "nebula", "ra": 83.88075, "dec": -5.267472, "mag": 9, "size": 12, "minor": 10, "pa": 0, "survey": "orion", "radius": 0.3, "width": 17.4, "field": "M42"},
+  "M43": {"kind": "nebula", "ra": 83.88075, "dec": -5.267472, "mag": 7, "size": 12, "minor": 10, "pa": 0, "survey": "orion", "radius": 0.3, "width": 17.4, "field": "M42"},
   "M78": {"kind": "nebula", "ra": 86.690917, "dec": 0.079306, "mag": 8.0, "size": 8, "minor": 6, "pa": 0, "survey": "eso", "radius": 0.3, "width": 11.6},
-  "NGC2024": {"kind": "nebula", "ra": 85.427375, "dec": -1.856278, "mag": 10, "size": 30.0, "minor": 30.0, "pa": 0, "survey": "ps", "radius": 0.4, "width": 43.5, "estimated": true},
-  "NGC7000": {"kind": "nebula", "ra": 314.821417, "dec": 44.528778, "mag": 6, "size": 120, "minor": 100, "pa": 0, "survey": "ip", "radius": 1.25, "width": 174.0, "estimated": true},
-  "NGC6960": {"kind": "nebula", "ra": 311.492417, "dec": 30.595139, "mag": 8, "size": 70, "minor": 18, "pa": 20, "survey": "ps", "radius": 0.933, "width": 101.5, "estimated": true},
-  "NGC6992": {"kind": "nebula", "ra": 313.99, "dec": 31.35, "mag": 7, "size": 75, "minor": 33, "pa": 25, "survey": "ps", "radius": 1.0, "width": 108.75},
-  "NGC2237": {"kind": "nebula", "ra": 97.98, "dec": 4.95, "mag": 9, "size": 80, "minor": 60, "pa": 0, "survey": "ip", "radius": 1.067, "width": 116.0, "estimated": true},
+  "NGC2024": {"kind": "nebula", "ra": 85.427375, "dec": -1.856278, "mag": 10, "size": 30.0, "minor": 30.0, "pa": 0, "survey": "ri", "radius": 0.4, "width": 43.5, "estimated": true},
+  "NGC7000": {"kind": "nebula", "ra": 314.821417, "dec": 44.528778, "mag": 4, "size": 120, "minor": 100, "pa": 0, "survey": "ri", "radius": 1.25, "width": 174.0},
+  "NGC6960": {"kind": "nebula", "ra": 311.492417, "dec": 30.595139, "mag": 8, "size": 70, "minor": 18, "pa": -13, "survey": "ri", "radius": 0.933, "width": 101.5, "estimated": true},
+  "NGC6992": {"kind": "nebula", "ra": 313.99, "dec": 31.35, "mag": 7, "size": 75, "minor": 33, "pa": 19, "survey": "ri", "radius": 1.0, "width": 108.75},
+  "NGC2237": {"kind": "nebula", "ra": 97.98, "dec": 4.95, "mag": 9, "size": 80, "minor": 60, "pa": 0, "survey": "ri", "radius": 1.067, "width": 116.0, "estimated": true},
   "NGC2438": {"kind": "planetary", "ra": 115.459958, "dec": -14.735778, "mag": 10.8, "size": 1.07, "minor": 1.07, "pa": 0, "survey": "vph", "radius": 0.3, "width": 2, "field": "M46"},
   "NGC7293": {"kind": "planetary", "ra": 337.410708, "dec": -20.837333, "mag": 7.3, "size": 16.33, "minor": 16.33, "pa": 0, "survey": "eso", "radius": 0.3, "width": 23.6785},
   "M76": {"kind": "planetary", "ra": 25.582042, "dec": 51.575472, "mag": 10.1, "size": 2.7, "minor": 1.8, "pa": 35, "survey": "ps", "radius": 0.3, "width": 3.915},
@@ -68,5 +68,5 @@
   "NGC4438": {"kind": "galaxy", "ra": 186.939958, "dec": 13.008833, "mag": 10.92, "size": 9.16, "minor": 4.02, "pa": 27, "survey": "sdss", "radius": 0.3, "width": 13.282, "field": "M86"},
   "NGC4473": {"kind": "galaxy", "ra": 187.453625, "dec": 13.429361, "mag": 10.09, "size": 4.27, "minor": 2.51, "pa": 100, "survey": "sdss", "radius": 0.3, "width": 6.1915, "field": "M86"},
   "NGC4477": {"kind": "galaxy", "ra": 187.509167, "dec": 13.636611, "mag": 10.31, "size": 3.7, "minor": 3.22, "pa": 26, "survey": "sdss", "radius": 0.3, "width": 5.365},
-  "IC434": {"kind": "nebula", "ra": 85.265, "dec": -2.45, "mag": 11, "size": 90, "minor": 30, "pa": 0, "survey": "ps", "radius": 0.8, "width": 87.0}
+  "IC434": {"kind": "nebula", "ra": 85.265, "dec": -2.45, "mag": 11, "size": 90, "minor": 30, "pa": 0, "survey": "ri", "radius": 0.8, "width": 87.0}
 }

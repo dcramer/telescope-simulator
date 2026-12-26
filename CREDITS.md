@@ -7,13 +7,17 @@
 | Stars to magnitude 6.5 (`stars.bin`, `names.json`) | [HYG Database v4.1](https://github.com/astronexus/HYG-Database), David Nash | CC BY-SA 4.0 |
 | Constellation figures and Messier positions (`constellations.json`, `messier.json`) | [d3-celestial](https://github.com/ofrohn/d3-celestial), Olaf Frohn | BSD 3-Clause |
 | 2.2 million fainter stars (`stars.bin`, `sky/`) | [Tycho-2 Catalogue](https://heasarc.gsfc.nasa.gov/W3Browse/all/tycho2.html), Høg et al. 2000, from ESA's Hipparcos satellite, by way of NASA's HEASARC | Free to use with credit |
-| Faint stars around each target (`fields.bin`) | [Gaia Data Release 3](https://www.cosmos.esa.int/web/gaia/data-release-3), ESA/Gaia/DPAC | Free to use with credit |
-| M31, M51, M81, M82, M104 and the edges of M42 (`deep/`) | [Sloan Digital Sky Survey](https://www.sdss.org) | CC BY 4.0 |
-| M42 (`deep/`) | [ESO and Igor Chekalin](https://www.eso.org/public/images/eso1103a/) | CC BY 4.0 |
-| M33 (`deep/`) | [ESO](https://www.eso.org/public/images/) | CC BY 4.0 |
-| M8, M17 (`deep/`) | [VPHAS+ survey](https://www.vphasplus.org), ESO | CC BY 4.0 |
-| M1, M57 (`deep/`) | [ESA/Hubble and NASA](https://esahubble.org/images/) | CC BY 4.0 |
-| M27 (`deep/`) | [Pan-STARRS1 Surveys](https://outerspace.stsci.edu/display/PANSTARRS/), University of Hawaii and STScI | Free to use with credit |
+| Faint stars around each target (`fields/`, via VizieR at CDS and CfA, ESASky and the GAVO Data Center) | [Gaia Data Release 3](https://www.cosmos.esa.int/web/gaia/data-release-3), ESA/Gaia/DPAC | Free to use with credit |
+| M31, M51, M81, M82, M104 M97, the edges of M42 and the new galaxies except NGC 253 and NGC 891 (`deep/`) | [Sloan Digital Sky Survey](https://www.sdss.org) | CC BY 4.0 |
+| M42 and M43 (`deep/`) | [ESO and Igor Chekalin](https://www.eso.org/public/images/eso1103a/) | CC BY 4.0 |
+| M33, M78, NGC 7009 and NGC 7293 (`deep/`) | [ESO](https://www.eso.org/public/images/) | CC BY 4.0 |
+| M8, M16, M17, M20 and NGC 2438 (`deep/`) | [VPHAS+ survey](https://www.vphasplus.org), ESO | CC BY 4.0 |
+| M1, M57, NGC 2392 and NGC 6543 (`deep/`) | [ESA/Hubble and NASA](https://esahubble.org/images/) | CC BY 4.0 |
+| M27, M76, NGC 253, NGC 891, IC 434, the Flame, Veil, Rosette and North America nebulae (`deep/`) | [Pan-STARRS1 Surveys](https://outerspace.stsci.edu/display/PANSTARRS/), University of Hawaii and STScI | Free to use with credit |
+| H-alpha background in NGC 2237 and NGC 7000 | [IPHAS DR2](https://www.iphas.org), INT Photometric H-alpha Survey, Isaac Newton Group, La Palma, processed by CASU, Cambridge | Free with credit |
+| Positions, sizes, motions and visual magnitudes in `atlas.json`, adapted and supplemented | [OpenNGC](https://github.com/mattiaverga/OpenNGC), Mattia Verga and contributors | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Globular cluster measurements | [Harris, 1996, AJ 112, 1487, 2010 edition](https://physics.mcmaster.ca/~harris/mwgc.dat), fitted with a King profile | Published measurements |
+| Visual doubles and orbits | [Washington Double Star Catalog](https://crf.usno.navy.mil/wds) and [Sixth Catalog of Orbits of Visual Binary Stars](https://crf.usno.navy.mil/wds-orb6), US Naval Observatory | US government data |
 | Jupiter, Saturn, its rings and Mars | [Solar System Scope](https://www.solarsystemscope.com/textures/), from NASA images | CC BY 4.0 |
 | Moon colour and terrain (`moon-*.webp`) | [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720), NASA's Scientific Visualization Studio, from LRO data | Public domain |
 | Milky Way (`milkyway.webp`) | [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851), NASA/Goddard Space Flight Center Scientific Visualization Studio | Public domain |
@@ -21,6 +25,8 @@
 `yard-light.bin` is made by `tools/bake-light.mjs` from the game's own yard.
 
 The parts taken from HYG stay under CC BY-SA 4.0. `tools/build-data.mjs` and `tools/build-sky.py` do the conversion. In the `deep/` maps the stars are taken out, because the game draws the real ones itself, and the brightness is reshaped to what an eye sees. The survey cut-outs were made with the hips2fits service of the CDS in Strasbourg.
+
+The OpenNGC adaptation in `atlas.json` stays under CC BY-SA 4.0. The atlas uses Gaia DR3 data processed by DPAC. The [Saguaro Astronomy Club database 8.1](https://www.saguaroastro.org/sac-downloads/) supplied comparison measurements and observing notes. [Michael Vlasov’s sketches](https://www.deepskywatch.com/astronomy-sketches.html) were visual references only.
 
 All of this ships with the game. It never asks another service for data while you play.
 

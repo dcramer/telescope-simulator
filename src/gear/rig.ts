@@ -42,7 +42,7 @@ export class Rig {
   screw(filter: string, eyepiece: string) { this.filterOf[eyepiece] = filter; const g = this.models[filter].group; this.models[eyepiece].group.add(g); g.position.set(0, -0.0265, 0); g.quaternion.identity(); g.scale.setScalar(1); }
   capOn = true;
   a = 0; d = 0; swing = 0; dswing = 0;
-  tiltX = 0; tiltZ = 0; polarAz = 0; polarAlt = 0; weightAt: Record<string, number> = {}; slide = 0; finderX = 0; finderY = 0; focus = 0;
+  tiltX = 0; tiltZ = 0; polarAz = 0; polarAlt = 0; /** where the side bolts are centred: wherever you last turned the mount to */ boltAz = 0; weightAt: Record<string, number> = {}; slide = 0; finderX = 0; finderY = 0; focus = 0;
   models: Record<string, Model>;
   flopped = 0; // time since the mount last let go
   constructor(models: Record<string, Model>) { this.models = models; this.root.add(this.tilt); }
@@ -94,7 +94,7 @@ export class Rig {
     const r = () => Math.random() * 2 - 1;
     switch (p.kind) {
       case 'base': this.base = id; if (id !== 'dobBase') { const an = Math.random() * 6.28; this.tiltX = Math.cos(an) * 2.6 * DEG; this.tiltZ = Math.sin(an) * 2.6 * DEG; } else { this.tiltX = this.tiltZ = 0; this.a = 0; this.d = 35 * DEG; } break;
-      case 'head': this.head = id as HeadId; this.screws.fill(0); if (this.equatorial) { this.a = -90 * DEG; this.d = 0; this.polarAz = (35 + Math.random() * 45) * (Math.random() < 0.5 ? -1 : 1) * DEG; this.polarAlt = (7 + Math.random() * 7) * (Math.random() < 0.5 ? -1 : 1) * DEG; } else { this.a = 0; this.d = 0; this.polarAz = this.polarAlt = 0; } break;
+      case 'head': this.head = id as HeadId; this.screws.fill(0); if (this.equatorial) { this.a = -90 * DEG; this.d = 0; this.polarAz = (35 + Math.random() * 45) * (Math.random() < 0.5 ? -1 : 1) * DEG; this.polarAlt = (7 + Math.random() * 7) * (Math.random() < 0.5 ? -1 : 1) * DEG; } else { this.a = 0; this.d = 0; this.polarAz = this.polarAlt = 0; } this.boltAz = this.polarAz; break;
       case 'weight': { const [a, b] = this.nextWeight(); this.weightAt[id] = Math.min(b, this.weights.length ? a + 0.015 : b * 0.6); this.weights.push(id); this.slideWeights(0); break; }
       case 'scope': this.scope = id as ScopeId; this.slide = id === 'dob' ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.035 + Math.random() * 0.025); this.capOn = true; (this.models[id].extra as B.ScopeModel).cap.visible = true; this.focus = 5 * r() + 6; break;
       case 'finder': this.finder = id as FinderId; { const e = id === 'finder850' ? 0.75 : 1.1, an = Math.random() * 6.28, was = this.finderAt[this.scope + id]; if (was) [this.finderX, this.finderY] = was; else { this.finderX = Math.cos(an) * e * DEG; this.finderY = Math.sin(an) * e * DEG; } } break;

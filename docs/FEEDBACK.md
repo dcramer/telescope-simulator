@@ -101,6 +101,11 @@ Everything asked for, and where it stands. **Done** means built and checked in t
 | 95 | Polar alignment does not work by hand | Done with real keys, at dusk and at night: turn, tilt, then line up Polaris. Polaris used to be less than a pixel wide on high-density screens. Being reviewed by a second model |
 | 96 | The mount locks to the tripod with four hand screws you tighten yourself | Done. Four hand screws on the plate under the mount. With fewer than two tight, the telescope falls. With two or three, the mount shifts |
 | 97 | The hands look bad, and every new thing needs new guesses | In progress. Being replaced by animation made in Blender around the real gear models |
+| 98 | Could not finish polar aligning; the bolts only moved left and up | Done. The bolts now turn both ways from wherever the mount was set down. Brushing the tripod or tightening a screw no longer undoes the alignment, and the polar scope shows more sky. Checked by holding keys on the heavy mount with the 14-inch, from three rough starts |
+| 99 | The saddle plate on the mounts ran the wrong way | Done. It runs along the tube on both mounts |
+| 100 | Gear is not mechanically right, such as the altitude knob in thin air | In progress. All gear is being remodelled in Blender from real equipment |
+| 101 | Highlighting is buggy and things are hard to target | Open |
+| 102 | Walls and many things do not stop you or what you carry | Open |
 | 302 | Relax the hands while walking, grip each part and keep the sleeves and watch clear | In progress | Checked walking, carrying, fitting, balance, controls and mirrors. Long reaches still stretch the arms. |
 | 303 | Give all five rooms more depth and signs of life | Done | Trim, textiles, prints, furniture and small details in all five rooms |
 | 304 | At least fifteen more things to play with and secrets to find indoors | Done | 18 objects with sound and motion, tested with lights on, off and red |

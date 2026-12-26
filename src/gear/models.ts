@@ -201,7 +201,17 @@ export function buildTripod(heavy: boolean): BaseModel {
   const group = k.build(), t = frame(0, top, 0), bub = new THREE.Object3D(), glass = vial(br, bub, bz); glass.position.set(0, top + 0.0086, bz); group.add(glass); bub.position.set(0, top + 0.0092, bz); const v = frame(0, top + 0.14, bz + 0.05); v.lookAt(0, top, bz); group.add(t, bub, v); return { group, top: t, bubble: bub, bubbleR: br - 0.006, view: v };
 }
 
-export interface HeadModel { group: THREE.Group; az: THREE.Object3D; alt: THREE.Object3D; ra: THREE.Object3D; dec: THREE.Object3D; saddle: THREE.Object3D; bar?: THREE.Object3D; stop?: THREE.Object3D; polar?: THREE.Object3D; knob?: THREE.Object3D }
+export interface HeadModel { group: THREE.Group; az: THREE.Object3D; alt: THREE.Object3D; ra: THREE.Object3D; dec: THREE.Object3D; saddle: THREE.Object3D; bar?: THREE.Object3D; stop?: THREE.Object3D; polar?: THREE.Object3D; knob?: THREE.Object3D; screws: THREE.Object3D[] }
+/** The round plate that sits on the tripod, and the four hand screws that hold it down. Each one is raised until you turn it down. */
+export const SCREW_UP = 0.013, SCREW_TURNS = 4;
+function flange(g: THREE.Group, z: number, edge: number) {
+  const M = mats(), k = new Kit(), R = Math.min(0.098 * z, edge), at = 0.087 * z, s = z > 1 ? 1.3 : 1, out: THREE.Object3D[] = [];
+  k.add(M.black, turned([[0.05 * z, 0], [R - 0.001, 0], [R, 0.001], [R, 0.006], [R - 0.0015, 0.0075], [0.05 * z, 0.0075]], 72));
+  for (let i = 0; i < 4; i++) { const a = PI / 4 + i * H, x = Math.cos(a) * at, y = Math.sin(a) * at, o = new THREE.Group(), b = new Kit(); k.add(M.steel, puck(0.0075 * s, 0.0016, 0.0004, 28), x, 0.0083, y);
+    b.add(M.chrome, cyl(0.0032 * s, 0.0032 * s, 0.026, 16), 0, -0.003, 0); for (let j = 0; j < 7; j++) b.add(M.steel, cyl(0.0036 * s, 0.0036 * s, 0.0007, 16), 0, -0.014 + j * 0.002, 0); b.add(M.steel, puck(0.0065 * s, 0.002, 0.0004, 24), 0, 0.0105, 0); b.add(M.blackGloss, knurl(0.0095 * s, 0.012, 14, 0.0014), 0, 0.0175, 0); b.add(M.steel, puck(0.0042 * s, 0.0012, 0.0004, 20), 0, 0.0238, 0); b.add(M.white, box(0.0012, 0.0004, 0.0055 * s), 0, 0.0246, 0.003 * s);
+    o.add(b.build()); o.position.set(x, SCREW_UP, y); g.add(o); out.push(o); }
+  g.add(k.build()); return out;
+}
 /** German equatorial: `alt` tips the polar axis (local +Y), `ra` turns about it, `dec` turns about local +X, the tube rides at +X and weights at -X. */
 /** The hand controller's socket on an equatorial mount, before scaling. */
 export const PORT = { x: 0.03, y: 0.0125, z: 0.062 };
@@ -233,7 +243,7 @@ export function buildEq(heavy: boolean, saddleX: number, lat: number): HeadModel
   // the saddle's long axis follows the tube, which lies along local Y here
   const dm = kd.build(); dec.add(dm); dm.children.forEach(() => 0); dec.position.y = dy; ra.add(dec);
   const saddle = new THREE.Object3D(); saddle.position.set(saddleX, 0, 0); saddle.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0))); dec.add(saddle);
-  az.add(alt); g.add(az); return { group: g, az, alt, ra, dec, saddle, bar, stop, polar };
+  az.add(alt); g.add(az); return { group: g, az, alt, ra, dec, saddle, bar, stop, polar, screws: flange(g, z, heavy ? 0.133 : 0.103) };
 }
 /** Rockers for the two simple mounts: `ra` turns about vertical, `dec` tips about +X. */
 export function buildAltaz(): HeadModel {
@@ -242,7 +252,7 @@ export function buildAltaz(): HeadModel {
   k1.add(M.grey, turned([[0, 0.055], [0.044, 0.055], [0.046, 0.058], [0.046, 0.094], [0.04, 0.1], [0, 0.1]], 64)); k1.add(M.grey, extrude([[-0.034, 0.07], [0.034, 0.07], [0.034, 0.2], [0.03, h + 0.032], [0.018, h + 0.044], [-0.018, h + 0.044], [-0.03, h + 0.032], [-0.034, 0.2]], 0.05, 0.005), -0.062, 0, 0, [0, H, 0]); k1.add(M.grey, rbox(0.075, 0.03, 0.068, 0.006), -0.035, 0.085, 0);
   k1.add(M.black, puck(0.036, 0.012, 0.002, 56), -0.093, h, 0, [0, 0, H]); k1.add(M.anodBlue, puck(0.028, 0.004, 0.001, 48), -0.1, h, 0, [0, 0, H]); for (const [y, zz] of [[h - 0.055, 0.045], [0.075, 0.06]]) { k1.add(M.steel, cyl(0.0035, 0.0035, 0.09, 10), -0.05, y, zz + 0.03, [H, 0, 0]); k1.add(M.blackGloss, knurl(0.011, 0.024, 18), -0.05, y, zz + 0.085, [H, 0, 0]); } ra.add(k1.build());
   k2.add(M.black, puck(0.034, 0.02, 0.002, 56), -0.027, 0, 0, [0, 0, H]); k2.add(M.black, rbox(0.05, 0.05, 0.05, 0.006), 0.002, 0.0, 0); k2.add(M.black, rbox(0.08, 0.014, 0.13, 0.003), 0, 0.031, 0); for (const s of [-1, 1]) k2.add(s > 0 ? M.anodBlue : M.black, rbox(0.012, 0.016, 0.13, 0.002), s * 0.032, 0.046, 0); for (const q of [-0.035, 0.035]) k2.add(M.blackGloss, knurl(0.01, 0.016, 14), 0.052, 0.044, q, [0, 0, H]);
-  dec.add(k2.build()); dec.position.y = h; const saddle = frame(0, 0.04, 0); dec.add(saddle); ra.add(dec); alt.add(ra); az.add(alt); g.add(az); return { group: g, az, alt, ra, dec, saddle };
+  dec.add(k2.build()); dec.position.y = h; const saddle = frame(0, 0.04, 0); dec.add(saddle); ra.add(dec); alt.add(ra); az.add(alt); g.add(az); return { group: g, az, alt, ra, dec, saddle, screws: flange(g, 1, 0.103) };
 }
 export function buildDobBase(): BaseModel & { head: HeadModel } {
   const M = mats(), g = new THREE.Group(), k = new Kit(), k1 = new Kit(), pivot = 0.62, w = 0.32, ra = new THREE.Group(), dec = new THREE.Group(), alt = new THREE.Group(), az = new THREE.Group();
@@ -252,6 +262,6 @@ export function buildDobBase(): BaseModel & { head: HeadModel } {
   for (const s of [-1, 1]) { k1.add(M.ply, metricUV(extrude(side, 0.018, 0.0015), 0.5, true), s * w / 2, 0, 0, [0, H, 0]); for (const q of [-0.8, 0.8]) k1.add(M.teflon, rbox(0.018, 0.004, 0.03, 0.001), s * w / 2, pivot - Math.cos(q) * 0.0635, Math.sin(q) * 0.0635, [-q, 0, 0]); }
   k1.add(M.ply, metricUV(rbox(w - 0.02, 0.3, 0.018, 0.002), 0.5, true), 0, 0.23, -0.15); k1.add(M.blackGloss, tube([[-0.06, 0.32, -0.161], [-0.05, 0.34, -0.19], [0.05, 0.34, -0.19], [0.06, 0.32, -0.161]], 0.008, 30, 10)); k1.add(M.black, rbox(0.17, 0.012, 0.075, 0.003), 0, 0.33, -0.2); for (let i = 0; i < 3; i++) k1.add(M.flock, new THREE.CircleGeometry(0.0165, 24).rotateX(-H), -0.052 + i * 0.052, 0.3365, -0.212);
   g.add(k.build()); ra.add(k1.build()); dec.position.y = pivot; const saddle = frame(0, -(SCOPES.dob.r), 0); dec.add(saddle); ra.add(dec); alt.add(ra); az.add(alt); g.add(az); const top = frame(0, 0, 0); g.add(top);
-  return { group: g, top, head: { group: g, az, alt, ra, dec, saddle } };
+  return { group: g, top, head: { group: g, az, alt, ra, dec, saddle, screws: [] } };
 }
 export type { ScopeSpec };

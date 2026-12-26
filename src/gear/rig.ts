@@ -57,6 +57,9 @@ export class Rig {
   get finderTrue() { return !!this.finder && Math.hypot(this.finderX, this.finderY) < (this.finder === 'finder850' ? 0.16 : 0.3) * DEG; }
   parts() { return [this.base, this.head, this.controller ? 'controller' : '', ...this.weights, this.scope, this.finder, this.diagonal ? 'diagonal' : '', this.barlow ? 'barlow' : '', this.eyepiece, this.filter, this.mask ? 'mask' : ''].filter(Boolean); }
 
+  /** The four hand screws under the mount: 0 is loose, 1 is tight. */
+  screws = [0, 0, 0, 0];
+  get screwed() { return !this.head || this.base === 'dobBase' ? 4 : this.screws.filter((x) => x >= 1).length; }
   /** Can this go on now, and if not, why not? */
   fit(id: string): Fit {
     const p = PART[id], s = this.spec;
@@ -91,7 +94,7 @@ export class Rig {
     const r = () => Math.random() * 2 - 1;
     switch (p.kind) {
       case 'base': this.base = id; if (id !== 'dobBase') { const an = Math.random() * 6.28; this.tiltX = Math.cos(an) * 2.6 * DEG; this.tiltZ = Math.sin(an) * 2.6 * DEG; } else { this.tiltX = this.tiltZ = 0; this.a = 0; this.d = 35 * DEG; } break;
-      case 'head': this.head = id as HeadId; if (this.equatorial) { this.a = -90 * DEG; this.d = 0; this.polarAz = (35 + Math.random() * 45) * (Math.random() < 0.5 ? -1 : 1) * DEG; this.polarAlt = (7 + Math.random() * 7) * (Math.random() < 0.5 ? -1 : 1) * DEG; } else { this.a = 0; this.d = 0; this.polarAz = this.polarAlt = 0; } break;
+      case 'head': this.head = id as HeadId; this.screws.fill(0); if (this.equatorial) { this.a = -90 * DEG; this.d = 0; this.polarAz = (35 + Math.random() * 45) * (Math.random() < 0.5 ? -1 : 1) * DEG; this.polarAlt = (7 + Math.random() * 7) * (Math.random() < 0.5 ? -1 : 1) * DEG; } else { this.a = 0; this.d = 0; this.polarAz = this.polarAlt = 0; } break;
       case 'weight': { const [a, b] = this.nextWeight(); this.weightAt[id] = Math.min(b, this.weights.length ? a + 0.015 : b * 0.6); this.weights.push(id); this.slideWeights(0); break; }
       case 'scope': this.scope = id as ScopeId; this.slide = id === 'dob' ? 0 : (Math.random() < 0.5 ? -1 : 1) * (0.035 + Math.random() * 0.025); this.capOn = true; (this.models[id].extra as B.ScopeModel).cap.visible = true; this.focus = 5 * r() + 6; break;
       case 'finder': this.finder = id as FinderId; { const e = id === 'finder850' ? 0.75 : 1.1, an = Math.random() * 6.28, was = this.finderAt[this.scope + id]; if (was) [this.finderX, this.finderY] = was; else { this.finderX = Math.cos(an) * e * DEG; this.finderY = Math.sin(an) * e * DEG; } } break;
@@ -111,7 +114,7 @@ export class Rig {
   /** Parts that must come off before this one can. */
   blocker(id: string): Fit {
     const k = PART[id].kind;
-    if (k === 'base' && (this.head || this.scope)) return no('Take off what is on top of it first'); if (k === 'head' && this.scope) return no('Take the telescope off first'); if (k === 'scope') { const on = this.eyepiece ? 'eyepiece' : this.barlow ? 'Barlow' : this.diagonal ? 'diagonal' : this.finder ? 'finder' : this.mask ? 'mask' : ''; if (on) return no(`Take the ${on} off first`); } if (k === 'head' && this.controller) return no('Unplug the hand controller first'); if (k === 'weight' && this.weights[this.weights.length - 1] !== id) return no('Take off the weight nearest the end first'); if (k === 'head' && this.weights.length) return no('Take the counterweights off first');
+    if (k === 'base' && (this.head || this.scope)) return no('Take off what is on top of it first'); if (k === 'head' && this.scope) return no('Take the telescope off first'); if (k === 'head' && this.screws.some((x) => x > 0)) return no('Undo its hand screws first'); if (k === 'scope') { const on = this.eyepiece ? 'eyepiece' : this.barlow ? 'Barlow' : this.diagonal ? 'diagonal' : this.finder ? 'finder' : this.mask ? 'mask' : ''; if (on) return no(`Take the ${on} off first`); } if (k === 'head' && this.controller) return no('Unplug the hand controller first'); if (k === 'weight' && this.weights[this.weights.length - 1] !== id) return no('Take off the weight nearest the end first'); if (k === 'head' && this.weights.length) return no('Take the counterweights off first');
     if (k === 'diagonal' && (this.eyepiece || this.barlow)) return no('Take the eyepiece out first'); if (k === 'barlow' && this.eyepiece) return no('Take the eyepiece out first'); return yes;
   }
   /** Removes a part, and anything riding on it. Returns every id that came off. */
@@ -119,7 +122,7 @@ export class Rig {
     const out: string[] = [], k = PART[id].kind;
     if (k === 'scope') for (const x of [this.mask ? 'mask' : '', this.eyepiece, this.barlow ? 'barlow' : '', this.diagonal ? 'diagonal' : '', this.finder].filter(Boolean)) out.push(...this.detach(x));
     this.models[id].group.removeFromParent(); out.push(id);
-    switch (k) { case 'base': this.base = ''; break; case 'head': this.head = ''; break; case 'weight': this.weights = this.weights.filter((w) => w !== id); delete this.weightAt[id]; break; case 'scope': this.scope = ''; break; case 'finder': this.finderAt[this.scope + id] = [this.finderX, this.finderY]; this.finder = ''; break; case 'diagonal': this.diagonal = false; break; case 'barlow': this.barlow = false; break; case 'eyepiece': this.eyepiece = ''; break; case 'filter': for (const e in this.filterOf) if (this.filterOf[e] === id) delete this.filterOf[e]; break; case 'control': this.controller = false; break; case 'mask': this.mask = false; }
+    switch (k) { case 'base': this.base = ''; break; case 'head': this.head = ''; this.screws.fill(0); break; case 'weight': this.weights = this.weights.filter((w) => w !== id); delete this.weightAt[id]; break; case 'scope': this.scope = ''; break; case 'finder': this.finderAt[this.scope + id] = [this.finderX, this.finderY]; this.finder = ''; break; case 'diagonal': this.diagonal = false; break; case 'barlow': this.barlow = false; break; case 'eyepiece': this.eyepiece = ''; break; case 'filter': for (const e in this.filterOf) if (this.filterOf[e] === id) delete this.filterOf[e]; break; case 'control': this.controller = false; break; case 'mask': this.mask = false; }
     this.pose(); return out;
   }
   private maskFor = ''; private sizeMask() { if (this.maskFor === this.scope) return; this.maskFor = this.scope; const g = this.models.mask.group; g.clear(); g.add(B.buildMask(SCOPES[this.scope as ScopeId].r + (this.scope === 'refractor' ? 0.0085 : 0.004))); }
@@ -162,6 +165,7 @@ export class Rig {
     this.tilt.rotation.set(this.tiltX, 0, this.tiltZ); const n = this.nodes;
     if (this.base && this.base !== 'dobBase') { const b = this.models[this.base].extra as B.BaseModel, k = b.bubbleR! / (2.6 * DEG); let bx = this.tiltZ * k, bz = -this.tiltX * k; const l = Math.hypot(bx, bz), m = b.bubbleR!; if (l > m) { bx *= m / l; bz *= m / l; } this.bubTo.set(bx, bz); }
     if (n) {
+      n.screws.forEach((o, i) => { o.position.y = B.SCREW_UP * (1 - this.screws[i]); o.rotation.y = i * 1.7 - this.screws[i] * B.SCREW_TURNS * Math.PI * 2; });
       n.az.rotation.y = this.polarAz; if (this.equatorial) n.alt.rotation.x = -(Math.PI / 2 - SITE.lat * DEG) + this.polarAlt; n.ra.rotation.y = this.a + this.swing; n.dec.rotation.x = this.d + this.dswing;
       if (this.equatorial) for (const w of this.weights) this.models[w].group.position.y = this.weightAt[w]; if (this.scope) this.models[this.scope].group.position.z = -this.slide;
     }
